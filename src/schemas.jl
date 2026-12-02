@@ -70,12 +70,12 @@ function build_payload(::ChatCompletionSchema, prompt, model_id::AbstractString,
         payload["stream_options"] = Dict("include_usage" => true)
     end
 
-    # Some Kimi models only accept top_p=0.95. Kimi K2.6 additionally rejects
-    # temperature unless it is the implicit default. Case-insensitive and works
+    # Some Kimi models only accept top_p=0.95. Kimi K2.6 and SubQ Savant reject
+    # temperature unless it is the implicit default (1). Case-insensitive and works
     # for both bare and provider-prefixed model IDs.
     model_lower = lowercase(model_id)
     fixed_top_p = occursin("kimi-k2.6", model_lower) || occursin("kimi-k3", model_lower)
-    drop_temperature = occursin("kimi-k2.6", model_lower)
+    drop_temperature = occursin("kimi-k2.6", model_lower) || occursin("subq-savant", model_lower)
 
     # Add any additional kwargs (convert tools if present)
     for (k, v) in kwargs

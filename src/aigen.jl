@@ -361,6 +361,16 @@ function parse_provider_model(provider_model::AbstractString; endpoint_fetcher=l
         return provider_info, transformed_model_id, create_stub_endpoint_zero_pricing(provider_name, lookup_model_id)
     end
 
+    # Providers OpenRouter doesn't list: our own price table (NATIVE_PRICING).
+    # Checked before get_model so models absent from OpenRouter's catalog (e.g. SubQ) resolve.
+    native = get(NATIVE_PRICING, lc_name, nothing)
+    if native !== nothing
+        pricing = get(native, lookup_model_id, nothing)
+        pricing === nothing && throw(ArgumentError("Provider $provider_name does not host model $lookup_model_id. Available: $(join(sort(collect(keys(native))), ", "))"))
+        transformed_model_id = transform_model_name(provider_info, lookup_model_id) * model_suffix
+        return provider_info, transformed_model_id, create_stub_endpoint(provider_name, lookup_model_id; pricing)
+    end
+
     # Get the cached model with endpoints
     cached_model = get_model(lookup_model_id; fetch_endpoints=true, endpoint_fetcher=endpoint_fetcher)
     # OpenCode Go lists models OpenRouter never will (stealth/free ids like `hungerg-free`):
@@ -387,15 +397,6 @@ function parse_provider_model(provider_model::AbstractString; endpoint_fetcher=l
         transformed_model_id = transform_model_name(provider_info, lookup_model_id) * model_suffix
         return provider_info, transformed_model_id,
                create_stub_endpoint(provider_name, lookup_model_id; pricing=twin.pricing)
-    end
-
-    # Providers OpenRouter doesn't list: our own price table (NATIVE_PRICING).
-    native = get(NATIVE_PRICING, lc_name, nothing)
-    if native !== nothing
-        pricing = get(native, lookup_model_id, nothing)
-        pricing === nothing && throw(ArgumentError("Provider $provider_name does not host model $lookup_model_id. Available: $(join(sort(collect(keys(native))), ", "))"))
-        transformed_model_id = transform_model_name(provider_info, lookup_model_id) * model_suffix
-        return provider_info, transformed_model_id, create_stub_endpoint(provider_name, lookup_model_id; pricing)
     end
 
     # Alias slugs have no catalog endpoint of their own: bill with the twin's pricing.

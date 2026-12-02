@@ -164,6 +164,33 @@ using OpenRouter: add_provider, remove_provider, add_model, remove_model, list_p
         @test_throws ArgumentError OpenRouter.parse_provider_model("entrim:anthropic/claude-x")
     end
 
+    @testset "SubQ direct provider" begin
+        info, native, ep = OpenRouter.parse_provider_model("subq:subq/subq-savant-1.4(high)")
+        @test info.base_url == "https://api.subq.ai/v1"
+        @test info.api_key_env_var == "SUBQ_API_KEY"
+        @test info.thinking_suffix == :reasoning_effort
+        @test native == "subq-savant-1.4(high)"
+        @test parse(Float64, ep.pricing.prompt) ≈ 0.10e-6
+        @test parse(Float64, ep.pricing.completion) ≈ 0.50e-6
+        @test parse(Float64, ep.pricing.input_cache_read) ≈ 0.01e-6
+        @test_throws ArgumentError OpenRouter.parse_provider_model("subq:subq/nonexistent")
+
+        # Thinking suffix splits into reasoning_effort
+        bare, kw = OpenRouter.with_thinking_suffix(info, native, pairs((;)))
+        @test bare == "subq-savant-1.4"
+        @test kw[:reasoning_effort] == "high"
+
+        # Temperature is dropped (SubQ rejects temperature != 1 with HTTP 400)
+        payload = OpenRouter.build_payload(OpenRouter.ChatCompletionSchema(), "hi", "subq-savant-1.4", nothing, false; temperature=0.3)
+        @test !haskey(payload, "temperature")
+
+        # Uncatalogued model lookup does not re-download the catalog on every call
+        @test OpenRouter.get_model("subq/subq-savant-1.4") === nothing
+        t = @elapsed res = OpenRouter.get_model("subq/subq-savant-1.4")
+        @test res === nothing
+        @test t < 0.2
+    end
+
     @testset "Novita model name transform" begin
         using OpenRouter: novita_model_transform
         # Novita hosts Z.AI GLM models under `zai-org/`, OpenRouter uses `z-ai/`.

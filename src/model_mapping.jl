@@ -403,6 +403,14 @@ entrim_model_transform(model_id::AbstractString)::AbstractString =
     get(ENTRIM_MODEL_MAP, lowercase(model_id), model_id)
 
 """
+    subq_model_transform(model_id::AbstractString)::AbstractString
+
+Strip the `subq/` author prefix for the direct SubQ API (`subq/subq-savant-1.4` → `subq-savant-1.4`).
+"""
+subq_model_transform(model_id::AbstractString)::AbstractString =
+    strip_provider_prefix(model_id, "subq")
+
+"""
     cloudflare_model_transform(model_id::String)::String
 
 Transform OpenRouter model IDs to Cloudflare Workers AI format.

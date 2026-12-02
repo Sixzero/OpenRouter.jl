@@ -303,7 +303,7 @@ function get_model(
     endpoint_fetcher = list_endpoints
 )::Union{CachedModel, Nothing}
     cache = get_global_cache()
-    if !haskey(cache.models, model_id)
+    if !haskey(cache.models, model_id) && (isempty(cache.models) || now() - cache.last_full_refresh > Minute(10))
         cache = update_db(api_key=api_key, fetch_endpoints=false)
     end
 

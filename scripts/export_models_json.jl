@@ -638,10 +638,15 @@ Context limits are inherited from the catalog twin; models without one are dropp
 """
 function build_native_priced_specs(catalog_specs::Vector)
     catalog_by_id = Dict(d["id"] => d for d in catalog_specs if !isempty(d["endpoints"]))
+    extra_ids = Set(d["id"] for d in EXTRA_MODELS)
     specs = Any[]
     for (provider_slug, table) in OpenRouter.NATIVE_PRICING, (model_id, pricing) in table
         twin = get(catalog_by_id, model_id, nothing)
-        twin === nothing && (@warn "No catalog row for native-priced model" provider_slug model_id; continue)
+        if twin === nothing
+            # Standalone native models (e.g. SubQ) ship via EXTRA_MODELS.
+            model_id in extra_ids || @warn "No catalog row for native-priced model" provider_slug model_id
+            continue
+        end
         twin_ep = twin["endpoints"][1]
         push!(specs, Dict(
             "id" => model_id,
@@ -663,9 +668,9 @@ end
 
 # ---------- Extra proxy-only models ----------
 #
-# Models served via cliproxyapi (OAuth) that are NOT in the OpenRouter catalog,
-# so the export would otherwise drop them. Pricing is informational only
-# (billing goes through the proxy's OAuth account).
+# Models NOT in the OpenRouter catalog (proxy OAuth models or direct-only providers
+# like SubQ), so the export would otherwise omit them. Self-retiring: once OpenRouter
+# lists the id, the catalog row wins.
 # z-ai/glm-5.4: GLM Coding Plan via the proxy's `zai` provider (dispatched as `z.ai:`,
 # which setup_cli_proxy!(mutate=true) points at the proxy). Priced as GLM-5.3 until Z.ai
 # publishes API pricing. Self-retiring: once OpenRouter lists the id, the catalog row wins.
@@ -681,6 +686,19 @@ const EXTRA_MODELS = Any[
             "max_completion_tokens" => 131072,
             "pricing" => Dict("prompt" => 1.4e-6, "completion" => 4.4e-6, "input_cache_read" => 2.6e-7),
             "tag" => "z-ai",
+        )],
+    ),
+    # SubQ Savant 1.4: direct OpenAI-compatible API (api.subq.ai/v1), 4M context, not on OpenRouter.
+    Dict(
+        "id" => "subq/subq-savant-1.4",
+        "name" => "SubQ: Savant 1.4",
+        "created" => 1796169600, # 2026-12-02 public release
+        "endpoints" => Any[Dict(
+            "provider_name" => "SubQ",
+            "endpoint_name" => "SubQ | subq-savant-1.4",
+            "context_length" => 4000000,
+            "pricing" => pricing_to_numeric_dict(OpenRouter.NATIVE_PRICING["subq"]["subq/subq-savant-1.4"]),
+            "tag" => "subq",
         )],
     ),
 ]

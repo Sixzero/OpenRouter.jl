@@ -315,6 +315,17 @@ const PROVIDER_INFO = Dict{String,ProviderInfo}(
         ChatCompletionSchema(),
         "OpenAI-compatible API, EU (SI) inference",
         :reasoning_effort),
+    # SubQ (Subquadratic): direct OpenAI-compatible API for 4M-context Savant models.
+    # Not on OpenRouter, so pricing comes from NATIVE_PRICING (docs.subq.ai/using-the-api/models).
+    "subq" => ProviderInfo(
+        "https://api.subq.ai/v1",
+        "Bearer",
+        "SUBQ_API_KEY",
+        Dict{String,String}(),
+        subq_model_transform,
+        ChatCompletionSchema(),
+        "SubQ direct API (4M-context Savant); OpenAI-compatible",
+        :reasoning_effort),
     "hyperbolic" => ProviderInfo(
         "https://api.hyperbolic.xyz/v1",
         "Bearer",
@@ -756,6 +767,10 @@ const NATIVE_PRICING = Dict{String,Dict{String,Pricing}}(
         "z-ai/glm-5.3"                 => per_million(0.50, 2.00, 0.15),
         "z-ai/glm-5.3-flash"           => per_million(0.10, 0.35, 0.0175),
         "qwen/qwen3.8-27b"             => per_million(0.10, 0.40, 0.04),
+    ),
+    # docs.subq.ai/using-the-api/models (input, output, cached input) USD / 1M tokens
+    "subq" => Dict(
+        "subq/subq-savant-1.4" => per_million(0.10, 0.50, 0.01),
     ),
 )
 
