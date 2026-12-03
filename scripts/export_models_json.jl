@@ -771,7 +771,8 @@ function build_models_data()
                 "tag" => "openrouter",
             )
             max_out = try
-                maximum(filter(!isnothing, [e.max_completion_tokens for e in list_endpoints(m.id).endpoints]); init=nothing)
+                outs = [e.max_completion_tokens for e in list_endpoints(m.id).endpoints if e.max_completion_tokens !== nothing]
+                isempty(outs) ? nothing : maximum(outs)
             catch
                 nothing
             end
