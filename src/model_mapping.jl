@@ -419,6 +419,14 @@ silkcompute_model_transform(model_id::AbstractString)::AbstractString =
     strip_provider_prefix(model_id, "silkcompute")
 
 """
+    openuncensored_model_transform(model_id::AbstractString)::AbstractString
+
+Strip the `openuncensored/` author prefix for the direct OpenUncensored API (`openuncensored/ergo-uncensored` → `ergo-uncensored`).
+"""
+openuncensored_model_transform(model_id::AbstractString)::AbstractString =
+    strip_provider_prefix(model_id, "openuncensored")
+
+"""
     cloudflare_model_transform(model_id::String)::String
 
 Transform OpenRouter model IDs to Cloudflare Workers AI format.

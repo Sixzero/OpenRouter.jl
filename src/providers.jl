@@ -337,6 +337,17 @@ const PROVIDER_INFO = Dict{String,ProviderInfo}(
         ChatCompletionSchema(),
         "Silk Compute direct API (abliterated/uncensored models); OpenAI-compatible",
         :reasoning_effort),
+    # OpenUncensored: direct OpenAI-compatible API for uncensored/abliterated models (e.g. Ergo Uncensored).
+    # Not on OpenRouter, so pricing comes from NATIVE_PRICING (api.openuncensored.com/v1/models/ergo-uncensored).
+    "openuncensored" => ProviderInfo(
+        "https://api.openuncensored.com/v1",
+        "Bearer",
+        "OPENUNCENSORED_API_KEY",
+        Dict{String,String}(),
+        openuncensored_model_transform,
+        ChatCompletionSchema(),
+        "OpenUncensored direct API (abliterated/uncensored models); OpenAI-compatible",
+        :reasoning_effort),
     "hyperbolic" => ProviderInfo(
         "https://api.hyperbolic.xyz/v1",
         "Bearer",
@@ -786,6 +797,10 @@ const NATIVE_PRICING = Dict{String,Dict{String,Pricing}}(
     # silkcompute.com/models/ergo-1.0-cyber (input, output, cached input) USD / 1M tokens
     "silkcompute" => Dict(
         "silkcompute/ergo-1.0-cyber" => per_million(1.00, 3.00, 0.03),
+    ),
+    # api.openuncensored.com/v1/models/ergo-uncensored (input, output, cached input) USD / 1M tokens
+    "openuncensored" => Dict(
+        "openuncensored/ergo-uncensored" => per_million(1.10, 3.33, 0.33),
     ),
 )
 

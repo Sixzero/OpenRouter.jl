@@ -716,6 +716,20 @@ const EXTRA_MODELS = Any[
             "tag" => "silkcompute",
         )],
     ),
+    # OpenUncensored Ergo Uncensored: abliterated Amazon Ergo 1.0 (api.openuncensored.com/v1), not on OpenRouter.
+    Dict(
+        "id" => "openuncensored/ergo-uncensored",
+        "name" => "OpenUncensored: Ergo Uncensored",
+        "created" => 1796259775, # from api.openuncensored.com/v1/models/ergo-uncensored
+        "endpoints" => Any[Dict(
+            "provider_name" => "OpenUncensored",
+            "endpoint_name" => "OpenUncensored | ergo-uncensored",
+            "context_length" => 1048576,
+            "max_completion_tokens" => 131072,
+            "pricing" => pricing_to_numeric_dict(OpenRouter.NATIVE_PRICING["openuncensored"]["openuncensored/ergo-uncensored"]),
+            "tag" => "openuncensored",
+        )],
+    ),
 ]
 
 # Catalog models whose direct upstream providers are unkeyed/excluded, so we route them
