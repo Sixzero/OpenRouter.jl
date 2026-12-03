@@ -93,6 +93,7 @@ const EXCLUDED_PROVIDER_MODELS = Dict{String,Set{String}}(
     "chutes"      => Set(["moonshotai/kimi-k3"]),
     "groq"        => Set(["minimax/minimax-m2.7"]),
     "siliconflow" => Set(["deepseek/deepseek-v4-flash-0731"]),
+    "featherless" => Set(["amazon/ergo-1.0"]),
 
     # Phantom Anthropic variant: no "-fast" model on the native API (404). Only
     # host is Anthropic, so dropping it here removes the model entirely.
@@ -769,7 +770,12 @@ function build_models_data()
                 "pricing" => pricing_to_numeric_dict(m.pricing),
                 "tag" => "openrouter",
             )
-            m.max_completion_tokens !== nothing && (ep["max_completion_tokens"] = m.max_completion_tokens)
+            max_out = try
+                maximum(filter(!isnothing, [e.max_completion_tokens for e in list_endpoints(m.id).endpoints]); init=nothing)
+            catch
+                nothing
+            end
+            max_out !== nothing && (ep["max_completion_tokens"] = max_out)
             push!(d["endpoints"], ep)
         end
     end
