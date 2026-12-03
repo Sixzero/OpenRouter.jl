@@ -326,6 +326,17 @@ const PROVIDER_INFO = Dict{String,ProviderInfo}(
         ChatCompletionSchema(),
         "SubQ direct API (4M-context Savant); OpenAI-compatible",
         :reasoning_effort),
+    # Silk Compute: direct OpenAI-compatible API for uncensored/abliterated models (e.g. Ergo 1.0 Cyber).
+    # Not on OpenRouter, so pricing comes from NATIVE_PRICING (silkcompute.com/models/ergo-1.0-cyber).
+    "silkcompute" => ProviderInfo(
+        "https://api.silkcompute.com/v1",
+        "Bearer",
+        "SILK_API_KEY",
+        Dict{String,String}(),
+        silkcompute_model_transform,
+        ChatCompletionSchema(),
+        "Silk Compute direct API (abliterated/uncensored models); OpenAI-compatible",
+        :reasoning_effort),
     "hyperbolic" => ProviderInfo(
         "https://api.hyperbolic.xyz/v1",
         "Bearer",
@@ -771,6 +782,10 @@ const NATIVE_PRICING = Dict{String,Dict{String,Pricing}}(
     # docs.subq.ai/using-the-api/models (input, output, cached input) USD / 1M tokens
     "subq" => Dict(
         "subq/subq-savant-1.4" => per_million(0.10, 0.50, 0.01),
+    ),
+    # silkcompute.com/models/ergo-1.0-cyber (input, output, cached input) USD / 1M tokens
+    "silkcompute" => Dict(
+        "silkcompute/ergo-1.0-cyber" => per_million(1.00, 3.00, 0.03),
     ),
 )
 

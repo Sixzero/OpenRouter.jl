@@ -191,6 +191,22 @@ using OpenRouter: add_provider, remove_provider, add_model, remove_model, list_p
         @test t < 0.2
     end
 
+    @testset "Silk Compute direct provider" begin
+        info, native, ep = OpenRouter.parse_provider_model("silkcompute:silkcompute/ergo-1.0-cyber(high)")
+        @test info.base_url == "https://api.silkcompute.com/v1"
+        @test info.api_key_env_var == "SILK_API_KEY"
+        @test info.thinking_suffix == :reasoning_effort
+        @test native == "ergo-1.0-cyber(high)"
+        @test parse(Float64, ep.pricing.prompt) ≈ 1.00e-6
+        @test parse(Float64, ep.pricing.completion) ≈ 3.00e-6
+        @test parse(Float64, ep.pricing.input_cache_read) ≈ 0.03e-6
+        @test_throws ArgumentError OpenRouter.parse_provider_model("silkcompute:silkcompute/nonexistent")
+
+        bare, kw = OpenRouter.with_thinking_suffix(info, native, pairs((;)))
+        @test bare == "ergo-1.0-cyber"
+        @test kw[:reasoning_effort] == "high"
+    end
+
     @testset "Novita model name transform" begin
         using OpenRouter: novita_model_transform
         # Novita hosts Z.AI GLM models under `zai-org/`, OpenRouter uses `z-ai/`.

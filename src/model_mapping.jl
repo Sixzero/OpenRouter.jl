@@ -411,6 +411,14 @@ subq_model_transform(model_id::AbstractString)::AbstractString =
     strip_provider_prefix(model_id, "subq")
 
 """
+    silkcompute_model_transform(model_id::AbstractString)::AbstractString
+
+Strip the `silkcompute/` author prefix for the direct Silk Compute API (`silkcompute/ergo-1.0-cyber` → `ergo-1.0-cyber`).
+"""
+silkcompute_model_transform(model_id::AbstractString)::AbstractString =
+    strip_provider_prefix(model_id, "silkcompute")
+
+"""
     cloudflare_model_transform(model_id::String)::String
 
 Transform OpenRouter model IDs to Cloudflare Workers AI format.

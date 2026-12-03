@@ -701,7 +701,27 @@ const EXTRA_MODELS = Any[
             "tag" => "subq",
         )],
     ),
+    # Silk Compute Ergo 1.0 Cyber: uncensored security build of Amazon Ergo 1.0 (api.silkcompute.com/v1), not on OpenRouter.
+    Dict(
+        "id" => "silkcompute/ergo-1.0-cyber",
+        "name" => "Silk Compute: Ergo 1.0 Cyber",
+        "created" => 1796169600, # 2026-12-02 public release
+        "endpoints" => Any[Dict(
+            "provider_name" => "SilkCompute",
+            "endpoint_name" => "SilkCompute | ergo-1.0-cyber",
+            "context_length" => 1048576,
+            "max_completion_tokens" => 131072,
+            "pricing" => pricing_to_numeric_dict(OpenRouter.NATIVE_PRICING["silkcompute"]["silkcompute/ergo-1.0-cyber"]),
+            "tag" => "silkcompute",
+        )],
+    ),
 ]
+
+# Catalog models whose direct upstream providers are unkeyed/excluded, so we route them
+# explicitly via the OpenRouter gateway (`openrouter:<id>`) when OPENROUTER_API_KEY is set.
+const OPENROUTER_GATEWAY_MODELS = Set([
+    "amazon/ergo-1.0",
+])
 
 """
 Export all models + endpoints from OpenRouter into a JSON structure
@@ -732,6 +752,26 @@ function build_models_data()
     # Only after the merges: Go/native rows inherit prices from the full catalog.
     for d in specs
         filter!(e -> routable(lowercase(replace(e["provider_name"], " " => "-"))), d["endpoints"])
+    end
+
+    # OpenRouter-gateway fallback for allow-listed catalog models with no directly keyed host.
+    if routable("openrouter")
+        models_by_id = Dict(m.id => m for m in models)
+        for d in specs
+            d["id"] in OPENROUTER_GATEWAY_MODELS || continue
+            isempty(d["endpoints"]) || continue
+            m = get(models_by_id, d["id"], nothing)
+            (m === nothing || m.pricing === nothing) && continue
+            ep = Dict{String,Any}(
+                "provider_name" => "OpenRouter",
+                "endpoint_name" => "OpenRouter | $(m.id)",
+                "context_length" => m.context_length,
+                "pricing" => pricing_to_numeric_dict(m.pricing),
+                "tag" => "openrouter",
+            )
+            m.max_completion_tokens !== nothing && (ep["max_completion_tokens"] = m.max_completion_tokens)
+            push!(d["endpoints"], ep)
+        end
     end
 
     # Append proxy-only models (cliproxyapi OAuth) missing from the catalog.
