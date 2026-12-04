@@ -419,12 +419,12 @@ silkcompute_model_transform(model_id::AbstractString)::AbstractString =
     strip_provider_prefix(model_id, "silkcompute")
 
 """
-    openuncensored_model_transform(model_id::AbstractString)::AbstractString
+    lyber_model_transform(model_id::AbstractString)::AbstractString
 
-Strip the `openuncensored/` author prefix for the direct OpenUncensored API (`openuncensored/ergo-uncensored` → `ergo-uncensored`).
+Strip the `lyber/` author prefix for the direct Lyber API (`lyber/ergo-abliterated` → `ergo-abliterated`).
 """
-openuncensored_model_transform(model_id::AbstractString)::AbstractString =
-    strip_provider_prefix(model_id, "openuncensored")
+lyber_model_transform(model_id::AbstractString)::AbstractString =
+    strip_provider_prefix(model_id, "lyber")
 
 """
     straitly_model_transform(model_id::AbstractString)::AbstractString

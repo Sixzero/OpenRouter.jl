@@ -337,16 +337,16 @@ const PROVIDER_INFO = Dict{String,ProviderInfo}(
         ChatCompletionSchema(),
         "Silk Compute direct API (abliterated/uncensored models); OpenAI-compatible",
         :reasoning_effort),
-    # OpenUncensored: direct OpenAI-compatible API for uncensored/abliterated models (e.g. Ergo Uncensored).
-    # Not on OpenRouter, so pricing comes from NATIVE_PRICING (api.openuncensored.com/v1/models/ergo-uncensored).
-    "openuncensored" => ProviderInfo(
-        "https://api.openuncensored.com/v1",
+    # Lyber: direct OpenAI-compatible API for abliterated/uncensored models (e.g. Ergo Abliterated).
+    # Not on OpenRouter, so pricing comes from NATIVE_PRICING (api.lyber.ai/v1/models).
+    "lyber" => ProviderInfo(
+        "https://api.lyber.ai/v1",
         "Bearer",
-        "OPENUNCENSORED_API_KEY",
+        "LYBER_API_KEY",
         Dict{String,String}(),
-        openuncensored_model_transform,
+        lyber_model_transform,
         ChatCompletionSchema(),
-        "OpenUncensored direct API (abliterated/uncensored models); OpenAI-compatible",
+        "Lyber direct API (abliterated/uncensored models); OpenAI-compatible",
         :reasoning_effort),
     # Straitly: direct OpenAI-compatible gateway/router (e.g. jev-router).
     # ZDR enabled by default on all keys; per-request USD cost reported in `usage.cost`.
@@ -811,9 +811,9 @@ const NATIVE_PRICING = Dict{String,Dict{String,Pricing}}(
     "silkcompute" => Dict(
         "silkcompute/ergo-1.0-cyber" => per_million(1.00, 3.00, 0.03),
     ),
-    # api.openuncensored.com/v1/models/ergo-uncensored (input, output, cached input) USD / 1M tokens
-    "openuncensored" => Dict(
-        "openuncensored/ergo-uncensored" => per_million(1.10, 3.33, 0.33),
+    # api.lyber.ai/v1/models (input, output, cached input) USD / 1M tokens
+    "lyber" => Dict(
+        "lyber/ergo-abliterated" => per_million(1.10, 3.33, 0.33),
     ),
     # api.straitly.ai/v1/models (jev-router ceiling pricing; actual billing uses usage.cost via REPORTED_COST_PROVIDERS)
     "straitly" => Dict(

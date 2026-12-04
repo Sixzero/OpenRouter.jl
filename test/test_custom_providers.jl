@@ -207,19 +207,19 @@ using OpenRouter: add_provider, remove_provider, add_model, remove_model, list_p
         @test kw[:reasoning_effort] == "high"
     end
 
-    @testset "OpenUncensored direct provider" begin
-        info, native, ep = OpenRouter.parse_provider_model("openuncensored:openuncensored/ergo-uncensored(high)")
-        @test info.base_url == "https://api.openuncensored.com/v1"
-        @test info.api_key_env_var == "OPENUNCENSORED_API_KEY"
+    @testset "Lyber direct provider" begin
+        info, native, ep = OpenRouter.parse_provider_model("lyber:lyber/ergo-abliterated(high)")
+        @test info.base_url == "https://api.lyber.ai/v1"
+        @test info.api_key_env_var == "LYBER_API_KEY"
         @test info.thinking_suffix == :reasoning_effort
-        @test native == "ergo-uncensored(high)"
+        @test native == "ergo-abliterated(high)"
         @test parse(Float64, ep.pricing.prompt) ≈ 1.10e-6
         @test parse(Float64, ep.pricing.completion) ≈ 3.33e-6
         @test parse(Float64, ep.pricing.input_cache_read) ≈ 0.33e-6
-        @test_throws ArgumentError OpenRouter.parse_provider_model("openuncensored:openuncensored/nonexistent")
+        @test_throws ArgumentError OpenRouter.parse_provider_model("lyber:lyber/nonexistent")
 
         bare, kw = OpenRouter.with_thinking_suffix(info, native, pairs((;)))
-        @test bare == "ergo-uncensored"
+        @test bare == "ergo-abliterated"
         @test kw[:reasoning_effort] == "high"
     end
 
@@ -254,7 +254,7 @@ using OpenRouter: add_provider, remove_provider, add_model, remove_model, list_p
         @test (@test_logs (:warn, r"no usage\.cost") OpenRouter.resolve_cost(ep, tokens, nothing)) ≈ OpenRouter.calculate_cost(ep, tokens)
 
         # Non-Straitly providers ignore reported_cost and stick to table pricing
-        _, _, other_ep = OpenRouter.parse_provider_model("openuncensored:openuncensored/ergo-uncensored")
+        _, _, other_ep = OpenRouter.parse_provider_model("lyber:lyber/ergo-abliterated")
         @test OpenRouter.resolve_cost(other_ep, tokens, 0.999) ≈ OpenRouter.calculate_cost(other_ep, tokens)
     end
 

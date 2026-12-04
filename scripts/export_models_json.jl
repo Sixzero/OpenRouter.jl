@@ -716,18 +716,18 @@ const EXTRA_MODELS = Any[
             "tag" => "silkcompute",
         )],
     ),
-    # OpenUncensored Ergo Uncensored: abliterated Amazon Ergo 1.0 (api.openuncensored.com/v1), not on OpenRouter.
+    # Lyber Ergo Abliterated: abliterated Amazon Ergo 1.0 (api.lyber.ai/v1, lyber-ai/Ergo-UNCENSORED-MXFP4), not on OpenRouter.
     Dict(
-        "id" => "openuncensored/ergo-uncensored",
-        "name" => "OpenUncensored: Ergo Uncensored",
-        "created" => 1796259775, # from api.openuncensored.com/v1/models/ergo-uncensored
+        "id" => "lyber/ergo-abliterated",
+        "name" => "Lyber: Ergo Liberated",
+        "created" => 1796254071, # 2026-12-02 launch timestamp
         "endpoints" => Any[Dict(
-            "provider_name" => "OpenUncensored",
-            "endpoint_name" => "OpenUncensored | ergo-uncensored",
+            "provider_name" => "Lyber",
+            "endpoint_name" => "Lyber | ergo-abliterated",
             "context_length" => 1048576,
             "max_completion_tokens" => 131072,
-            "pricing" => pricing_to_numeric_dict(OpenRouter.NATIVE_PRICING["openuncensored"]["openuncensored/ergo-uncensored"]),
-            "tag" => "openuncensored",
+            "pricing" => pricing_to_numeric_dict(OpenRouter.NATIVE_PRICING["lyber"]["lyber/ergo-abliterated"]),
+            "tag" => "lyber",
         )],
     ),
     # Straitly JevRouter: smart router (api.straitly.ai/v1), picks Opus 5.5 for hard work and cheaper models for simple turns.
