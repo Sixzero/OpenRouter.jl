@@ -565,7 +565,8 @@ function AIMessage(schema::AbstractRequestSchema, result::Dict;
     end
     content = something(extract_content(schema, result), "")
     tokens = extract_tokens(schema, result)
-    cost = endpoint === nothing ? nothing : calculate_cost(endpoint, tokens)
+    reported_cost = extract_reported_cost(schema, result)
+    cost = endpoint === nothing ? nothing : resolve_cost(endpoint, tokens, reported_cost)
     tool_calls = extract_tool_calls(schema, result)
     image_data = extract_images(schema, result)
     # Text-less, tool-less, image-less HTTP 200: extract_content threw the raw body away, so nobody

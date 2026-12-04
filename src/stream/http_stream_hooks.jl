@@ -77,6 +77,7 @@ A stream callback that combines token counting with customizable hooks for vario
     run_info::RunInfo = RunInfo()
     model::Union{String,Nothing} = nothing
     acc_tokens::TokenCounts = TokenCounts()  # Accumulated token counts (schema‑specific)
+    reported_cost::Union{Nothing,Float64} = nothing  # Provider-reported USD cost (usage.cost)
 
     # Internal state
     in_reasoning_mode::Bool = false
@@ -126,6 +127,7 @@ const PROVENANCE_HEADERS = ("x-request-id", "request-id", "x-amzn-requestid", "a
 
 function record_response_provenance!(cb::HttpStreamHooks, url, response)
     empty!(cb.provenance)  # a retried request reuses the hooks: keep only the call that answered
+    cb.reported_cost = nothing
     cb.provenance["host"] = HTTP.URI(url).host
     for (k, v) in response.headers
         lk = lowercase(k)
@@ -334,6 +336,11 @@ function callback(cb::HttpStreamHooks, chunk::StreamChunk; kwargs...)
         cb.on_stop_sequence(stop_seq)
     end
 
+    # Capture provider-reported per-request USD cost when present (e.g. Straitly router)
+    if (rc = extract_reported_cost(cb.schema, chunk.json)) !== nothing
+        cb.reported_cost = rc
+    end
+
     # Accumulate token metadata
     if (tokens = extract_tokens(cb.schema, chunk.json)) !== nothing
         cb.acc_tokens = acc_tokens(cb.schema, cb.acc_tokens, tokens)
@@ -342,7 +349,7 @@ function callback(cb::HttpStreamHooks, chunk::StreamChunk; kwargs...)
         # Trigger on_meta_usr once on first user metadata
         if !cb.usr_meta_triggered && is_usr_meta(cb.schema, cb.acc_tokens)
             cb.usr_meta_triggered = true
-            cost = !isnothing(cb.provider_endpoint) ? something(calculate_cost(cb.provider_endpoint, cb.acc_tokens), 0.0) : 0.0
+            cost = !isnothing(cb.provider_endpoint) ? something(resolve_cost(cb.provider_endpoint, cb.acc_tokens, cb.reported_cost), 0.0) : 0.0
             elapsed = get_total_elapsed(cb.run_info)
             msg = cb.on_meta_usr(cb.acc_tokens, cost, elapsed !== nothing ? elapsed : 0.0)
             isa(msg, AbstractString) && println(cb.out, msg)
@@ -374,7 +381,7 @@ function finalize_stream!(cb::HttpStreamHooks)
         cb.in_reasoning_mode = false
     end
 
-    cost = !isnothing(cb.provider_endpoint) ? something(calculate_cost(cb.provider_endpoint, cb.acc_tokens), 0.0) : 0.0
+    cost = !isnothing(cb.provider_endpoint) ? something(resolve_cost(cb.provider_endpoint, cb.acc_tokens, cb.reported_cost), 0.0) : 0.0
     elapsed = get_total_elapsed(cb.run_info)
     msg = cb.on_meta_ai(cb.acc_tokens, cost, elapsed !== nothing ? elapsed : 0.0)
     isa(msg, AbstractString) && println(cb.out, msg)

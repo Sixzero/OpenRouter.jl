@@ -427,6 +427,14 @@ openuncensored_model_transform(model_id::AbstractString)::AbstractString =
     strip_provider_prefix(model_id, "openuncensored")
 
 """
+    straitly_model_transform(model_id::AbstractString)::AbstractString
+
+Strip the `straitly/` author prefix for the direct Straitly API (`straitly/jev-router` → `jev-router`).
+"""
+straitly_model_transform(model_id::AbstractString)::AbstractString =
+    strip_provider_prefix(model_id, "straitly")
+
+"""
     cloudflare_model_transform(model_id::String)::String
 
 Transform OpenRouter model IDs to Cloudflare Workers AI format.

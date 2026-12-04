@@ -348,6 +348,17 @@ const PROVIDER_INFO = Dict{String,ProviderInfo}(
         ChatCompletionSchema(),
         "OpenUncensored direct API (abliterated/uncensored models); OpenAI-compatible",
         :reasoning_effort),
+    # Straitly: direct OpenAI-compatible gateway/router (e.g. jev-router).
+    # ZDR enabled by default on all keys; per-request USD cost reported in `usage.cost`.
+    "straitly" => ProviderInfo(
+        "https://api.straitly.ai/v1",
+        "Bearer",
+        "STRAITLY_API_KEY",
+        Dict{String,String}(),
+        straitly_model_transform,
+        ChatCompletionSchema(),
+        "Straitly direct API (JevRouter smart router); OpenAI-compatible",
+        :reasoning_effort),
     "hyperbolic" => ProviderInfo(
         "https://api.hyperbolic.xyz/v1",
         "Bearer",
@@ -773,10 +784,12 @@ function create_stub_endpoint(provider_name::AbstractString, model_id::AbstractS
 end
 
 """USD per 1M tokens -> Pricing (per token strings, like OpenRouter's catalog)."""
-per_million(prompt, completion, cache_read) = Pricing(; prompt=string(prompt / 1e6),
+per_million(prompt, completion, cache_read, cache_write=nothing) = Pricing(; prompt=string(prompt / 1e6),
     completion=string(completion / 1e6), request=nothing, image=nothing, web_search=nothing,
     internal_reasoning=nothing, image_output=nothing, audio=nothing, input_audio_cache=nothing,
-    input_cache_read=string(cache_read / 1e6), input_cache_write=nothing, discount=nothing)
+    input_cache_read=string(cache_read / 1e6),
+    input_cache_write=cache_write === nothing ? nothing : string(cache_write / 1e6),
+    discount=nothing)
 
 """
 Providers that OpenRouter does not list: provider => (OpenRouter model id => Pricing).
@@ -801,6 +814,10 @@ const NATIVE_PRICING = Dict{String,Dict{String,Pricing}}(
     # api.openuncensored.com/v1/models/ergo-uncensored (input, output, cached input) USD / 1M tokens
     "openuncensored" => Dict(
         "openuncensored/ergo-uncensored" => per_million(1.10, 3.33, 0.33),
+    ),
+    # api.straitly.ai/v1/models (jev-router ceiling pricing; actual billing uses usage.cost via REPORTED_COST_PROVIDERS)
+    "straitly" => Dict(
+        "straitly/jev-router" => per_million(6.00, 30.00, 0.60, 7.50),
     ),
 )
 

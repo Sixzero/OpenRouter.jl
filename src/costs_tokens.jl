@@ -84,3 +84,22 @@ function calculate_cost(endpoint::ProviderEndpoint, tokens::Union{Nothing,TokenC
     cost === nothing && (@warn "Pricing present but resulted in zero/undefined cost; check pricing fields and tokens." endpoint=endpoint tokens=tokens; return cost)
     return cost * (1.0 - min(discount, 0.99))
 end
+
+"""Providers whose `usage.cost` is the authoritative per-request USD cost (e.g. dynamic routers)."""
+const REPORTED_COST_PROVIDERS = Set(["straitly"])
+
+"""
+Resolve per-request cost: uses provider-reported `usage.cost` for `REPORTED_COST_PROVIDERS`
+(applying `COST_DISCOUNT_FN`), otherwise falls back to `calculate_cost(endpoint, tokens)`.
+"""
+function resolve_cost(endpoint::ProviderEndpoint, tokens::Union{Nothing,TokenCounts,Dict},
+                      reported_cost::Union{Nothing,Float64}=nothing, verbose::Bool=false;
+                      discount::Float64=COST_DISCOUNT_FN[](endpoint))
+    if lowercase(endpoint.provider_name) in REPORTED_COST_PROVIDERS
+        if reported_cost !== nothing
+            return reported_cost * (1.0 - min(discount, 0.99))
+        end
+        @warn "Provider reported no usage.cost; falling back to table pricing." provider=endpoint.provider_name endpoint=endpoint.name
+    end
+    return calculate_cost(endpoint, tokens, verbose; discount)
+end

@@ -725,6 +725,22 @@ function extract_finish_reason(::GeminiSchema, result::Dict)
 end
 
 """
+    extract_reported_cost(schema, result) -> Union{Nothing, Float64}
+
+Extract per-request USD cost reported directly in `usage.cost` (e.g. Straitly router),
+or `nothing` when absent, negative, or non-finite.
+"""
+extract_reported_cost(::AbstractRequestSchema, result) = nothing
+function extract_reported_cost(::ChatCompletionSchema, result::Union{Dict, JSON3.Object})
+    usage = get(result, "usage", nothing)
+    usage === nothing && return nothing
+    raw = get(usage, "cost", nothing)
+    raw isa Number || return nothing
+    c = Float64(raw)
+    return isfinite(c) && c >= 0.0 ? c : nothing
+end
+
+"""
 Extract token usage information from API response based on schema.
 Returns TokenCounts struct with standardized field names.
 """

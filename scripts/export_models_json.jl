@@ -730,6 +730,20 @@ const EXTRA_MODELS = Any[
             "tag" => "openuncensored",
         )],
     ),
+    # Straitly JevRouter: smart router (api.straitly.ai/v1), picks Opus 5.5 for hard work and cheaper models for simple turns.
+    Dict(
+        "id" => "straitly/jev-router",
+        "name" => "Straitly: JevRouter",
+        "created" => 1796342400, # 2026-12-04 added (Straitly /v1/models returns created=0)
+        "endpoints" => Any[Dict(
+            "provider_name" => "Straitly",
+            "endpoint_name" => "Straitly | jev-router",
+            "context_length" => 1050000,
+            "max_completion_tokens" => 128000,
+            "pricing" => pricing_to_numeric_dict(OpenRouter.NATIVE_PRICING["straitly"]["straitly/jev-router"]),
+            "tag" => "straitly",
+        )],
+    ),
 ]
 
 # Catalog models whose direct upstream providers are unkeyed/excluded, so we route them

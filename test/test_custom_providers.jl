@@ -223,6 +223,41 @@ using OpenRouter: add_provider, remove_provider, add_model, remove_model, list_p
         @test kw[:reasoning_effort] == "high"
     end
 
+    @testset "Straitly direct provider" begin
+        info, native, ep = OpenRouter.parse_provider_model("straitly:straitly/jev-router(high)")
+        @test info.base_url == "https://api.straitly.ai/v1"
+        @test info.api_key_env_var == "STRAITLY_API_KEY"
+        @test info.thinking_suffix == :reasoning_effort
+        @test native == "jev-router(high)"
+        @test parse(Float64, ep.pricing.prompt) ≈ 6.0e-6
+        @test parse(Float64, ep.pricing.completion) ≈ 30.0e-6
+        @test parse(Float64, ep.pricing.input_cache_read) ≈ 0.6e-6
+        @test parse(Float64, ep.pricing.input_cache_write) ≈ 7.5e-6
+        @test_throws ArgumentError OpenRouter.parse_provider_model("straitly:straitly/nonexistent")
+
+        bare, kw = OpenRouter.with_thinking_suffix(info, native, pairs((;)))
+        @test bare == "jev-router"
+        @test kw[:reasoning_effort] == "high"
+
+        # Reported cost (usage.cost) takes precedence for Straitly, with fallback to table pricing
+        schema = OpenRouter.ChatCompletionSchema()
+        @test OpenRouter.extract_reported_cost(schema, Dict("usage" => Dict("cost" => 0.000123))) ≈ 0.000123
+        @test OpenRouter.extract_reported_cost(schema, Dict("usage" => Dict("cost" => 0))) === 0.0
+        @test OpenRouter.extract_reported_cost(schema, Dict("usage" => Dict("cost" => -0.01))) === nothing
+        @test OpenRouter.extract_reported_cost(schema, Dict("usage" => Dict("cost" => NaN))) === nothing
+        @test OpenRouter.extract_reported_cost(schema, Dict("usage" => Dict("prompt_tokens" => 10))) === nothing
+
+        tokens = OpenRouter.TokenCounts(prompt_tokens=1000, completion_tokens=500)
+        @test OpenRouter.resolve_cost(ep, tokens, 0.00042) ≈ 0.00042
+        @test OpenRouter.resolve_cost(ep, tokens, 0.0) === 0.0
+        @test OpenRouter.resolve_cost(ep, tokens, 0.00042; discount=0.1) ≈ 0.00042 * 0.9
+        @test (@test_logs (:warn, r"no usage\.cost") OpenRouter.resolve_cost(ep, tokens, nothing)) ≈ OpenRouter.calculate_cost(ep, tokens)
+
+        # Non-Straitly providers ignore reported_cost and stick to table pricing
+        _, _, other_ep = OpenRouter.parse_provider_model("openuncensored:openuncensored/ergo-uncensored")
+        @test OpenRouter.resolve_cost(other_ep, tokens, 0.999) ≈ OpenRouter.calculate_cost(other_ep, tokens)
+    end
+
     @testset "Novita model name transform" begin
         using OpenRouter: novita_model_transform
         # Novita hosts Z.AI GLM models under `zai-org/`, OpenRouter uses `z-ai/`.
