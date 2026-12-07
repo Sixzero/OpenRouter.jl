@@ -256,6 +256,14 @@ using OpenRouter: add_provider, remove_provider, add_model, remove_model, list_p
         # Non-Straitly providers ignore reported_cost and stick to table pricing
         _, _, other_ep = OpenRouter.parse_provider_model("lyber:lyber/ergo-abliterated")
         @test OpenRouter.resolve_cost(other_ep, tokens, 0.999) ≈ OpenRouter.calculate_cost(other_ep, tokens)
+
+        # EU host: own model list, same key, reported cost
+        eu, eu_native, eu_ep = OpenRouter.parse_provider_model("straitly-eu:straitly/claude-opus-5-5(max)")
+        @test eu.base_url == "https://eu.api.straitly.ai/v1"
+        @test eu.api_key_env_var == "STRAITLY_API_KEY"
+        @test eu_native == "claude-opus-5-5(max)"
+        @test OpenRouter.resolve_cost(eu_ep, tokens, 0.00042) ≈ 0.00042
+        @test_throws ArgumentError OpenRouter.parse_provider_model("straitly-eu:straitly/jev-router")
     end
 
     @testset "Novita model name transform" begin

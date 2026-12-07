@@ -86,7 +86,7 @@ function calculate_cost(endpoint::ProviderEndpoint, tokens::Union{Nothing,TokenC
 end
 
 """Providers whose `usage.cost` is the authoritative per-request USD cost (e.g. dynamic routers)."""
-const REPORTED_COST_PROVIDERS = Set(["straitly"])
+const REPORTED_COST_PROVIDERS = Set(["straitly", "straitly-eu"])
 
 """
 Resolve per-request cost: uses provider-reported `usage.cost` for `REPORTED_COST_PROVIDERS`

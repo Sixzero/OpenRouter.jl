@@ -359,6 +359,16 @@ const PROVIDER_INFO = Dict{String,ProviderInfo}(
         ChatCompletionSchema(),
         "Straitly direct API (JevRouter smart router); OpenAI-compatible",
         :reasoning_effort),
+    # Straitly EU host (europe-west1): same key, EU-listed models only (no jev-router).
+    "straitly-eu" => ProviderInfo(
+        "https://eu.api.straitly.ai/v1",
+        "Bearer",
+        "STRAITLY_API_KEY",
+        Dict{String,String}(),
+        straitly_model_transform,
+        ChatCompletionSchema(),
+        "Straitly EU host (eu.api.straitly.ai); OpenAI-compatible",
+        :reasoning_effort),
     "hyperbolic" => ProviderInfo(
         "https://api.hyperbolic.xyz/v1",
         "Bearer",
@@ -818,6 +828,15 @@ const NATIVE_PRICING = Dict{String,Dict{String,Pricing}}(
     # api.straitly.ai/v1/models (jev-router ceiling pricing; actual billing uses usage.cost via REPORTED_COST_PROVIDERS)
     "straitly" => Dict(
         "straitly/jev-router" => per_million(6.00, 30.00, 0.60, 7.50),
+    ),
+    # eu.api.straitly.ai/v1/models, 2026-12-07 (ZDR Schedule 1 models only; billing uses usage.cost)
+    "straitly-eu" => Dict(
+        "straitly/claude-opus-5-5"   => per_million(3.40, 17.00, 0.17, 4.25),
+        "straitly/claude-sonnet-5-5" => per_million(1.70, 8.50, 0.17, 2.125),
+        "straitly/claude-haiku-5-5"  => per_million(0.085, 0.425, 0.0085, 0.10625),
+        "straitly/gpt-6.2-astra"     => per_million(6.80, 34.00, 0.34, 8.50),
+        "straitly/gpt-6.2-sol"       => per_million(1.70, 8.50, 0.085, 2.125),
+        "straitly/gpt-6.1-terra"     => per_million(0.85, 4.25, 0.0425, 1.0625),
     ),
 )
 

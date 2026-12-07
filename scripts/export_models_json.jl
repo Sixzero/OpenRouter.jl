@@ -25,6 +25,7 @@ function load_env!(path)
     end
 end
 load_env!(ENV_FILE)
+isfile(ENV_FILE * ".local") && load_env!(ENV_FILE * ".local")  # gitignored secrets (e.g. STRAITLY_API_KEY)
 
 # ---------- Configuration ----------
 
@@ -744,6 +745,27 @@ const EXTRA_MODELS = Any[
             "tag" => "straitly",
         )],
     ),
+    # Straitly EU host (eu.api.straitly.ai): ZDR Schedule 1 models, billed from usage.cost.
+    [Dict(
+        "id" => id,
+        "name" => "Straitly: $name EU",
+        "created" => 1796601600, # 2026-12-07 added (Straitly /v1/models returns created=0)
+        "endpoints" => Any[Dict(
+            "provider_name" => "Straitly-EU",
+            "endpoint_name" => "Straitly-EU | $(last(split(id, '/')))",
+            "context_length" => ctx,
+            "max_completion_tokens" => max_out,
+            "pricing" => pricing_to_numeric_dict(OpenRouter.NATIVE_PRICING["straitly-eu"][id]),
+            "tag" => "straitly-eu",
+        )],
+    ) for (id, name, ctx, max_out) in [
+        ("straitly/claude-opus-5-5", "Claude Opus 5.5", 1000000, 32768),
+        ("straitly/claude-sonnet-5-5", "Claude Sonnet 5.5", 1000000, 32768),
+        ("straitly/claude-haiku-5-5", "Claude Haiku 5.5", 1000000, 16384),
+        ("straitly/gpt-6.2-astra", "GPT-6.2 Astra", 1050000, 128000),
+        ("straitly/gpt-6.2-sol", "GPT-6.2 Sol", 1050000, 128000),
+        ("straitly/gpt-6.1-terra", "GPT-6.1 Terra", 1050000, 128000),
+    ]]...,
 ]
 
 # Catalog models whose direct upstream providers are unkeyed/excluded, so we route them
