@@ -113,6 +113,10 @@ using Aqua
         @test pl(gw, "anthropic/claude-sonnet-5.5", :all)["cache_control"] == Dict("type" => "ephemeral")
         @test !haskey(pl(eu, "anthropic/claude-sonnet-5.5", nothing), "cache_control")
         @test !haskey(pl(eu, "openai/gpt-6.1-sol", :all), "cache_control")
+        # Preferred upstream on the global gateway only (Together isn't an EU/ZDR upstream).
+        @test pl(gw, "deepseek/deepseek-v4.1-flash", nothing)["provider"]["order"] == ["together"]
+        @test !haskey(pl(eu, "deepseek/deepseek-v4.1-flash", nothing)["provider"], "order")
+        @test !haskey(pl(gw, "anthropic/claude-sonnet-5.5", nothing)["provider"], "order")
         u(details) = Dict("usage" => Dict("prompt_tokens" => 6014, "completion_tokens" => 5, "total_tokens" => 6019,
                                           "prompt_tokens_details" => details))
         w = OpenRouter.extract_tokens(OpenRouter.ChatCompletionSchema(), u(Dict("cached_tokens" => 0, "cache_write_tokens" => 6010)))

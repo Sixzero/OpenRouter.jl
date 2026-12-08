@@ -185,12 +185,24 @@ function with_thinking_suffix(provider_info::ProviderInfo, model_id::AbstractStr
 end
 
 """
+Preferred upstreams per model on the OpenRouter gateway, tried in order before OpenRouter's
+own price-weighted routing (`allow_fallbacks` stays on: a down upstream never fails the call).
+For models where the cheapest hosts are the flakiest; tags are OpenRouter provider slugs.
+"""
+const GATEWAY_PROVIDER_ORDER = Dict{String,Vector{String}}(
+    # Opencode Go's quota fallback lands here; Together has the best TTFT (benchmarks/ttft).
+    "deepseek/deepseek-v4.1-flash" => ["together"],
+)
+
+"""
 OpenRouter gateway extras: no training on inputs (+ ZDR on the EU host), and for Claude
 OpenRouter's automatic prompt caching (top-level `cache_control`, moving breakpoint; works on
 Anthropic, Bedrock and Vertex) since chat-completions messages carry no cache markers.
 """
 function gateway_payload!(payload::AbstractDict, provider_info::ProviderInfo, model_id::AbstractString, cache)
     deny_data_collection!(payload; zdr = provider_info.base_url == OPENROUTER_EU_GATEWAY_URL)
+    order = get(GATEWAY_PROVIDER_ORDER, model_id, nothing)
+    order !== nothing && provider_info.base_url == OPENROUTER_GATEWAY_URL && (payload["provider"]["order"] = order)
     cache !== nothing && startswith(model_id, "anthropic/") && (payload["cache_control"] = Dict("type" => "ephemeral"))
     payload
 end
