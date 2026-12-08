@@ -132,9 +132,9 @@ end
 # thresholds: glm 5.3, kimi k3, grok 4.5, minimax m2.7, qwen 3.6, stepfun 3.7).
 const FRESH_CUTOFF = DateTime(2026, 1, 1)
 
-"True for async/free endpoint variants (`…:batch`, `…:free`) we never ship."
+"True for endpoint variants we never ship: async `…:batch`, `…:free`, and Chutes' `…:tee` (TEE-hosted twin of a model we already list)."
 is_variant_model(model_id::AbstractString) =
-    endswith(model_id, ":batch") || endswith(model_id, ":free")
+    endswith(model_id, ":batch") || endswith(model_id, ":free") || endswith(model_id, ":tee")
 
 # Pre-cutoff models we keep anyway (still good AND referenced by the frontend).
 const KEEP_OLD_MODELS = Set([
@@ -148,6 +148,9 @@ const SUPERSEDED_MODELS = Set([
     # not worth shipping: KT-hosted Korean models, Upstage Solar, Unbiased Pareto preview
     "kt/midm-k-3.0-pro", "motif-technologies/motif-3", "upstage/solar-pro4",
     "unbiased/pareto-26.10-preview",
+    # not worth shipping (2026-12-08 review): niche/single-host or image-only
+    "elorian/glimpse", "fireworks/ember-1", "google/gemini-nano-banana-3", "inclusionai/ling-3.2-flash",
+    "reflection/beam-1.0-501b-a23b", "thinkingmachines/inkling",
     # TEMPORARY: Google's fetchAvailableModels returns gemini-4-carbon-disabled for our
     # antigravity accounts, so the proxy can't route it. Remove once it lists -high.
     "google/gemini-4-carbon",
