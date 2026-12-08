@@ -824,6 +824,7 @@ const NATIVE_PRICING = Dict{String,Dict{String,Pricing}}(
     # api.lyber.ai/v1/models (input, output, cached input) USD / 1M tokens
     "lyber" => Dict(
         "lyber/ergo-abliterated" => per_million(1.10, 3.33, 0.33),
+        "lyber/deepseek-v4.1-flash-1017-abliterated" => per_million(0.29, 0.99, 0.029),
     ),
     # api.straitly.ai/v1/models (jev-router ceiling pricing; actual billing uses usage.cost via REPORTED_COST_PROVIDERS)
     "straitly" => Dict(

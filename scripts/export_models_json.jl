@@ -731,6 +731,20 @@ const EXTRA_MODELS = Any[
             "tag" => "lyber",
         )],
     ),
+    # Lyber DeepSeek V4.1 Flash Liberated: abliterated DeepSeek V4.1 Flash 1017 (api.lyber.ai/v1), image input, ZDR.
+    Dict(
+        "id" => "lyber/deepseek-v4.1-flash-1017-abliterated",
+        "name" => "Lyber: DeepSeek V4.1 Flash Liberated",
+        "created" => 1796684400, # 2026-12-08 added (Lyber /v1/models returns created=0)
+        "endpoints" => Any[Dict(
+            "provider_name" => "Lyber",
+            "endpoint_name" => "Lyber | deepseek-v4.1-flash-1017-abliterated",
+            "context_length" => 1048576,
+            "max_completion_tokens" => 262144,
+            "pricing" => pricing_to_numeric_dict(OpenRouter.NATIVE_PRICING["lyber"]["lyber/deepseek-v4.1-flash-1017-abliterated"]),
+            "tag" => "lyber",
+        )],
+    ),
     # Straitly JevRouter: smart router (api.straitly.ai/v1), picks Opus 5.5 for hard work and cheaper models for simple turns.
     Dict(
         "id" => "straitly/jev-router",
