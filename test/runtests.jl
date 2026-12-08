@@ -468,4 +468,5 @@ using Aqua
     include("test_provenance.jl")
     include("test_tool_deltas.jl")
     include("test_reasoning_replay.jl")
+    include("test_api_key_fallback.jl")
 end

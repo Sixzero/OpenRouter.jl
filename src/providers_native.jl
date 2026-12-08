@@ -22,8 +22,9 @@ function list_native_models(provider_slug::String, api_key::String = "")::Vector
     if isempty(api_key)
         env_var = provider_info.api_key_env_var
         if env_var !== nothing
-            api_key = get(ENV, env_var, "")
-            isempty(api_key) && throw(ArgumentError("API key not found in environment variable $env_var"))
+            keys = vcat(env_key_pool(env_var), env_key_pool("$(env_var)_FALLBACK"))
+            isempty(keys) && throw(ArgumentError("API key not found in environment variable $env_var"))
+            api_key = first(keys)
         end
     end
     

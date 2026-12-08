@@ -735,6 +735,28 @@ function get_provider_env_var_name(provider_slug::AbstractString)::Union{String,
     return info === nothing ? nothing : info.api_key_env_var
 end
 
+"""
+    env_key_pool(prefix::AbstractString)::Vector{String}
+
+Collect non-empty API keys from `ENV` for `prefix`, `\$(prefix)_2`, `\$(prefix)_3`, ...
+Unset or blank primary (`prefix`) is skipped so an exhausted primary key can be removed
+without renumbering; numbered scanning stops at the first unset `\$(prefix)_N`.
+Duplicate values are deduplicated in order.
+"""
+function env_key_pool(prefix::AbstractString)::Vector{String}
+    keys = String[]
+    for i in 1:100
+        name = i == 1 ? String(prefix) : "$(prefix)_$(i)"
+        if !haskey(ENV, name)
+            i == 1 ? continue : break
+        end
+        val = strip(ENV[name])
+        isempty(val) && continue
+        val in keys || push!(keys, String(val))
+    end
+    return keys
+end
+
 "List all known provider slugs."
 function list_known_providers()::Vector{String}
     return collect(keys(PROVIDER_INFO))

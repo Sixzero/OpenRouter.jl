@@ -195,6 +195,45 @@ function gateway_payload!(payload::AbstractDict, provider_info::ProviderInfo, mo
     payload
 end
 
+# HTTP statuses where trying a different API key (`<ENV_VAR>_2`, `<ENV_VAR>_FALLBACK`, ...)
+# before any stream chunks have been emitted can recover the request (bad/revoked key,
+# exhausted credit, account restriction, or per-key rate limit).
+const KEY_FALLBACK_STATUSES = (401, 402, 403, 429)
+
+function _http_error_status(e)::Union{Int, Nothing}
+    e isa HTTP.StatusError && return Int(e.status)
+    if e isa HTTP.RequestError
+        e.request isa HTTP.Response && return Int(e.request.status)
+        if e.request isa HTTP.Request && e.request.response isa HTTP.Response
+            return Int(e.request.response.status)
+        end
+    end
+    return nothing
+end
+
+function _is_key_fallback_error(e)::Bool
+    status = _http_error_status(e)
+    return status !== nothing && status in KEY_FALLBACK_STATUSES
+end
+
+function _resolve_api_keys(provider_info::ProviderInfo, api_key::Union{AbstractString, Nothing})::Vector{String}
+    env_var = provider_info.api_key_env_var
+    pool = env_var === nothing ? String[] : env_key_pool(env_var)
+    fallbacks = env_var === nothing ? String[] : env_key_pool("$(env_var)_FALLBACK")
+    all_env = unique(vcat(pool, fallbacks))
+
+    if api_key !== nothing
+        k = String(api_key)
+        # If the caller (e.g. an external key manager/load balancer) picked a key from our env
+        # pool, keep it first and fall back to the remaining pool + `_FALLBACK` keys on failure.
+        # A foreign/BYOK key stays isolated and never falls back to server env keys.
+        return k in all_env ? [k; filter(!=(k), all_env)] : [k]
+    end
+    env_var === nothing && return [""]  # providers like Ollama that don't require auth
+    isempty(all_env) && throw(ArgumentError("API key not found in environment variable $env_var"))
+    return all_env
+end
+
 """
 Core function that handles both streaming and non-streaming API calls.
 """
@@ -209,15 +248,8 @@ function _aigen_core(prompt, provider_info::ProviderInfo, model_id::AbstractStri
     # Get schema (prefer explicit, otherwise provider default with model awareness)
     protocolSchema = schema === nothing ? get_provider_schema(provider_info, model_id) : schema
     
-    # Get API key (prefer explicit, otherwise env var)
-    if api_key === nothing
-        if provider_info.api_key_env_var === nothing
-            api_key = ""  # providers like Ollama that don't require auth
-        else
-            api_key = get(ENV, provider_info.api_key_env_var, "")
-            isempty(api_key) && throw(ArgumentError("API key not found in environment variable $(provider_info.api_key_env_var)"))
-        end
-    end
+    # Get API key(s) (prefer explicit, otherwise env var pool: VAR, VAR_2, VAR_3, ...)
+    api_keys = _resolve_api_keys(provider_info, api_key)
     
     # Build request payload using schema (pass stream as positional argument)
     stream_flag = streamcallback !== nothing
@@ -227,42 +259,42 @@ function _aigen_core(prompt, provider_info::ProviderInfo, model_id::AbstractStri
     is_openrouter_gateway(provider_info) && gateway_payload!(payload, provider_info, model_id, get(kwargs, :cache, nothing))
     !isnothing(verbose) && !!verbose && @show payload
     
-    # Build headers
-    headers = build_headers(provider_info, api_key)
-    
     # Build URL using schema (resolve env-var placeholders like <account_id>)
     base_url = resolve_base_url(provider_info.base_url)
     url = build_url(protocolSchema, base_url, model_id, stream_flag)
-    
-    # Branch based on streaming
-    if streamcallback === nothing
-        # Non-streaming request
-        body = JSON3.write(payload)
+    body = JSON3.write(payload)
+
+    if streamcallback !== nothing
+        # Configure stream callback with schema and provider info
+        configure_stream_callback!(streamcallback, protocolSchema, provider_info, provider_endpoint)
+        @debug "LLM request (stream)" model=model_id size=request_size_report(body)
+    else
         @debug "LLM request" model=model_id size=request_size_report(body)
+    end
+
+    for (idx, key) in enumerate(api_keys)
+        headers = build_headers(provider_info, key)
         response = try
-            HTTP.post(url, headers, body)
+            if streamcallback === nothing
+                try
+                    HTTP.post(url, headers, body)
+                catch e
+                    if e isa HTTP.StatusError && e.status == 400
+                        refusal = refusal_from_http_error(e.status, String(copy(e.response.body)), body)
+                        refusal === nothing || throw(refusal)
+                    end
+                    rethrow()
+                end
+            else
+                streamed_request!(streamcallback, url, headers, body)
+            end
         catch e
-            if e isa HTTP.StatusError && e.status == 400
-                refusal = refusal_from_http_error(e.status, String(copy(e.response.body)), body)
-                refusal === nothing || throw(refusal)
+            if idx < length(api_keys) && _is_key_fallback_error(e)
+                @warn "Provider API key failed, falling back to next key" env_var=provider_info.api_key_env_var key_index=idx next_index=idx+1 status=_http_error_status(e) model=model_id
+                continue
             end
             rethrow()
         end
-        
-        if response.status != 200
-            log_request_failure(response.status, body)
-            error("API request failed with status $(response.status): $(String(response.body))")
-        end
-        
-        return JSON3.read(response.body, Dict)
-    else
-        # Configure stream callback with schema and provider info
-        configure_stream_callback!(streamcallback, protocolSchema, provider_info, provider_endpoint)
-
-        # Streaming request
-        body = JSON3.write(payload)
-        @debug "LLM request (stream)" model=model_id size=request_size_report(body)
-        response = streamed_request!(streamcallback, url, headers, body)
 
         if response.status != 200
             log_request_failure(response.status, body)
@@ -271,6 +303,7 @@ function _aigen_core(prompt, provider_info::ProviderInfo, model_id::AbstractStri
 
         return JSON3.read(response.body, Dict)
     end
+    error("Unreachable: _resolve_api_keys returned empty key list")
 end
 
 # Match endpoint by slug. Needed because provider_name can have spaces ("Moonshot AI"),
