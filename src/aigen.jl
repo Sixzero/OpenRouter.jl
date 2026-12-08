@@ -427,6 +427,13 @@ function parse_provider_model(provider_model::AbstractString; endpoint_fetcher=l
         return provider_info, transformed_model_id, create_stub_endpoint_zero_pricing(provider_name, lookup_model_id)
     end
     if cached_model === nothing
+        gap = get(get(CATALOG_GAP_PRICING, lc_name, Dict{String,Pricing}()), lookup_model_id, nothing)
+        if gap !== nothing
+            transformed_model_id = transform_model_name(provider_info, lookup_model_id) * model_suffix
+            return provider_info, transformed_model_id, create_stub_endpoint(provider_name, lookup_model_id; pricing=gap)
+        end
+    end
+    if cached_model === nothing
         # For other providers, this is an error - show helpful message
         available_models = list_models(lowercase(provider_name))
         model_ids = [m.id for m in available_models]

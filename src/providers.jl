@@ -863,6 +863,14 @@ const NATIVE_PRICING = Dict{String,Dict{String,Pricing}}(
     ),
 )
 
+# Models a catalog provider serves natively before OpenRouter lists a paid id (OpenRouter has
+# only `meta/muse-ember-1.1:free` so far). Used only when the catalog has no row; drop an
+# entry once OpenRouter lists the paid id.
+const CATALOG_GAP_PRICING = Dict{String,Dict{String,Pricing}}(
+    # dev.meta.ai/models/muse-ember, 2026-12-08 (input, output, cached input; $0 intro week not modelled)
+    "meta" => Dict("meta/muse-ember-1.1" => per_million(0.07, 0.35, 0.002)),
+)
+
 const ZERO_PRICING = Pricing("0", "0", "0", "0", "0", "0", nothing, nothing, nothing, "0", nothing, nothing)
 
 """Create stub with zero pricing (for Ollama etc. where we want cost tracking)."""

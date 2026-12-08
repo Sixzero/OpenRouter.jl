@@ -717,6 +717,19 @@ const EXTRA_MODELS = Any[
             "tag" => "silkcompute",
         )],
     ),
+    # Meta Muse Ember 1.1: native Meta Model API (muse-ember-1.1); OpenRouter lists only the :free variant yet.
+    Dict(
+        "id" => "meta/muse-ember-1.1",
+        "name" => "Meta: Muse Ember 1.1",
+        "created" => 1796741635, # 2026-12-08, OpenRouter's :free row
+        "endpoints" => Any[Dict(
+            "provider_name" => "Meta",
+            "endpoint_name" => "Meta | muse-ember-1.1",
+            "context_length" => 1048576,
+            "pricing" => pricing_to_numeric_dict(OpenRouter.CATALOG_GAP_PRICING["meta"]["meta/muse-ember-1.1"]),
+            "tag" => "meta",
+        )],
+    ),
     # Lyber Ergo Abliterated: abliterated Amazon Ergo 1.0 (api.lyber.ai/v1, lyber-ai/Ergo-UNCENSORED-MXFP4), not on OpenRouter.
     Dict(
         "id" => "lyber/ergo-abliterated",
