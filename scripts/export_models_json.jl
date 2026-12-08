@@ -151,6 +151,7 @@ const SUPERSEDED_MODELS = Set([
     # not worth shipping (2026-12-08 review): niche/single-host or image-only
     "elorian/glimpse", "fireworks/ember-1", "google/gemini-nano-banana-3", "inclusionai/ling-3.2-flash",
     "reflection/beam-1.0-501b-a23b", "thinkingmachines/inkling",
+    "mistralai/mistral-medium-3-5", "mistralai/mistral-small-2603", "qwen/qwen3.8-2.4t-a95b",
     # TEMPORARY: Google's fetchAvailableModels returns gemini-4-carbon-disabled for our
     # antigravity accounts, so the proxy can't route it. Remove once it lists -high.
     "google/gemini-4-carbon",
