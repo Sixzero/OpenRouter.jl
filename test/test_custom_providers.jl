@@ -273,6 +273,10 @@ using OpenRouter: add_provider, remove_provider, add_model, remove_model, list_p
         @test eu_native == "claude-opus-5-5(max)"
         @test OpenRouter.resolve_cost(eu_ep, tokens, 0.00042) ≈ 0.00042
         @test_throws ArgumentError OpenRouter.parse_provider_model("straitly-eu:straitly/jev-router")
+        # Author-prefixed EU ids keep their inner slash after the straitly/ strip
+        _, ds_native, _ = OpenRouter.parse_provider_model("straitly-eu:straitly/deepseek/deepseek-v4-flash-0731")
+        @test ds_native == "deepseek/deepseek-v4-flash-0731"
+        @test haskey(OpenRouter.NATIVE_PRICING["straitly-eu"], "straitly/moonshotai/kimi-k2.6")
     end
 
     @testset "Novita model name transform" begin

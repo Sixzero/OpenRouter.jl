@@ -776,7 +776,7 @@ const EXTRA_MODELS = Any[
             "tag" => "straitly",
         )],
     ),
-    # Straitly EU host (eu.api.straitly.ai): ZDR Schedule 1 models, billed from usage.cost.
+    # Straitly EU host (eu.api.straitly.ai): EU-inference models, billed from usage.cost.
     [Dict(
         "id" => id,
         "name" => "Straitly: $name EU",
@@ -796,6 +796,39 @@ const EXTRA_MODELS = Any[
         ("straitly/gpt-6.2-astra", "GPT-6.2 Astra", 1050000, 128000),
         ("straitly/gpt-6.2-sol", "GPT-6.2 Sol", 1050000, 128000),
         ("straitly/gpt-6.1-terra", "GPT-6.1 Terra", 1050000, 128000),
+        # 2026-12-10 additions. Not exported until Straitly clarifies: anthropic/claude-opus-4.8 and
+        # openai/gpt-5.6-*-pro (alias/duplicate names), plus gpt-oss-120b/20b, gpt-4.1-nano,
+        # mistral-small-2603, mistral-large-2512, gemini-4-carbon (no max_completion_tokens).
+        ("straitly/claude-fable-5", "Claude Fable 5", 1000000, 16384),
+        ("straitly/claude-haiku-4.5", "Claude Haiku 4.5", 200000, 64000),
+        ("straitly/claude-opus-4.5", "Claude Opus 4.5", 200000, 64000),
+        ("straitly/claude-opus-4.6", "Claude Opus 4.6", 1000000, 128000),
+        ("straitly/claude-opus-4.7", "Claude Opus 4.7", 1000000, 128000),
+        ("straitly/claude-opus-5", "Claude Opus 5", 1000000, 32768),
+        ("straitly/claude-sonnet-4.5", "Claude Sonnet 4.5", 200000, 64000),
+        ("straitly/claude-sonnet-4.6", "Claude Sonnet 4.6", 1000000, 128000),
+        ("straitly/claude-sonnet-5", "Claude Sonnet 5", 1000000, 16384),
+        ("straitly/deepseek/deepseek-v4-1-flash-1017", "DeepSeek V4.1 Flash 1017", 1048576, 1048576),
+        ("straitly/deepseek/deepseek-v4-flash-0731", "DeepSeek V4 Flash 0731", 1048576, 393216),
+        ("straitly/gemini-4-hydrogen", "Gemini 4 Hydrogen", 1048576, 65536),
+        ("straitly/gemini-4-neon", "Gemini 4 Neon", 1048576, 65536),
+        ("straitly/google/gemini-3.1-flash-lite", "Gemini 3.1 Flash Lite Preview", 1048576, 65536),
+        ("straitly/google/gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite", 1048576, 65536),
+        ("straitly/gpt-5.4", "GPT 5.4", 272000, 32000),
+        ("straitly/gpt-5.5", "GPT 5.5", 272000, 32000),
+        ("straitly/gpt-5.6-luna", "GPT 5.6 Luna", 1050000, 32000),
+        ("straitly/gpt-5.6-sol", "GPT 5.6 Sol", 1050000, 32000),
+        ("straitly/gpt-5.6-terra", "GPT 5.6 Terra", 1050000, 32000),
+        ("straitly/gpt-6-luna", "GPT-6 Luna", 1050000, 128000),
+        ("straitly/gpt-6-sol", "GPT-6 Sol", 1050000, 128000),
+        ("straitly/gpt-6.1-sol", "GPT-6.1 Sol", 1050000, 128000),
+        ("straitly/moonshotai/kimi-k2.6", "Kimi K2.6", 262144, 65536),
+        ("straitly/moonshotai/kimi-k2.7-code", "Kimi K2.7 Code", 262144, 65536),
+        ("straitly/openai/gpt-4o-mini", "GPT 4o Mini", 128000, 16384),
+        ("straitly/openai/gpt-5-mini", "GPT 5 Mini", 400000, 128000),
+        ("straitly/openai/gpt-5-nano", "GPT 5 Nano", 400000, 128000),
+        ("straitly/z-ai/glm-5.3", "GLM-5.3", 1048576, 262144),
+        ("straitly/z-ai/glm-5.3-flash", "GLM-5.3-Flash", 1048576, 262144),
     ]]...,
 ]
 
