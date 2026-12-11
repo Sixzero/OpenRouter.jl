@@ -366,3 +366,25 @@ end
     @test any(p -> get(p, "inline_data", nothing) == Dict("mime_type"=>"audio/mpeg", "data"=>"SUQzBAAAAAAA"),
               to_gemini_contents(msgs)[end]["parts"])
 end
+
+@testset "audio input: verified models win over a stale catalog" begin
+    using Dates: now
+    models = OpenRouter.get_global_cache().models
+    entry(id, mods) = OpenRouter.CachedModel(OpenRouter.OpenRouterModel(id, id, nothing, nothing, nothing,
+        OpenRouter.Architecture(nothing, mods, nothing, nothing, nothing), nothing), nothing, now(), false)
+    saved = Dict(id => get(models, id, nothing) for id in ("openai/gpt-6.3-astra", "x/audio-test", "x/text-test"))
+    try
+        # A production snapshot listed 6.3 without audio although our route accepts it.
+        models["openai/gpt-6.3-astra"] = entry("openai/gpt-6.3-astra", ["file", "image", "text"])
+        models["x/audio-test"] = entry("x/audio-test", ["text", "audio"])
+        models["x/text-test"] = entry("x/text-test", ["text"])
+        @test all(OpenRouter.supports_audio_input, ("openai:openai/gpt-6.3-astra", "openai/gpt-6.3-astra", "gpt-6.3-astra"))
+        @test OpenRouter.supports_audio_input("x/audio-test")
+        @test !OpenRouter.supports_audio_input("x/text-test")
+        @test !OpenRouter.supports_audio_input("x/not-in-catalog")
+    finally
+        for (id, m) in saved
+            m === nothing ? delete!(models, id) : (models[id] = m)
+        end
+    end
+end

@@ -88,6 +88,10 @@ ToolMessage(tool_call::Dict, content::AbstractString; image_data=nothing, docume
 """Create a ToolMessage by running `fn(args::Dict{String,Any})` with the tool_call's parsed arguments."""
 ToolMessage(tool_call::Dict, fn::Function; image_data=nothing) = ToolMessage(tool_call, string(fn(get_arguments(tool_call))); image_data)
 
+# Verified by a live request on our own route. These win over the catalog, which
+# describes OpenRouter's route and can lag: a host's snapshot listed 6.3 without audio.
+const AUDIO_INPUT_MODELS = Set(["openai/gpt-6.3-astra"])
+
 # Accept provider slugs and the bare ids used after provider-specific rewriting.
 # Consult only the local catalog: constructing prompts must never fetch metadata.
 function supports_audio_input(model::AbstractString)
@@ -97,11 +101,10 @@ function supports_audio_input(model::AbstractString)
         startswith(id, "gemini-") && (id = "google/$id")
         startswith(id, "gpt-") && (id = "openai/$id")
     end
+    id in AUDIO_INPUT_MODELS && return true
     cached = get(get_global_cache().models, id, nothing)
     arch = cached === nothing ? nothing : cached.model.architecture
-    # Older local snapshots predate 6.3. Earlier Astra models lack audio.
-    (arch === nothing || arch.input_modalities === nothing) && return id == "openai/gpt-6.3-astra"
-    "audio" in arch.input_modalities
+    arch !== nothing && arch.input_modalities !== nothing && "audio" in arch.input_modalities
 end
 
 # Recheck on every request: history can be replayed against a different model.
