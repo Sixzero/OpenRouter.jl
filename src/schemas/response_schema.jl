@@ -29,7 +29,7 @@ function build_payload(schema::ResponseSchema, prompt, model_id::AbstractString,
     )
     
     # Normalize and partition messages
-    normalized = normalize_messages(prompt, sys_msg)
+    normalized = normalize_messages(prompt, sys_msg; audio_model=model_id)
     system_msgs = filter(m -> m isa SystemMessage, normalized)
     input_msgs = filter(m -> !(m isa SystemMessage), normalized)
     
@@ -43,6 +43,9 @@ function build_payload(schema::ResponseSchema, prompt, model_id::AbstractString,
             push!(input_items, Dict{String,Any}(
                 "type" => "function_call_output", "call_id" => msg.tool_call_id, "output" => msg.content))
             append!(pending_tool_parts, _response_attachments(msg.image_data, msg.document_data))
+            for url in something(msg.audio_data, ())
+                push!(pending_tool_parts, Dict("type" => "input_audio", "audio_url" => url))
+            end
             next = i < length(input_msgs) ? input_msgs[i + 1] : nothing
             if !(next isa ToolMessage) && !isempty(pending_tool_parts)
                 push!(input_items, Dict{String,Any}("type" => "message", "role" => "user", "content" => pending_tool_parts))

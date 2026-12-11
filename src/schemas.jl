@@ -46,8 +46,8 @@ extract_finish_reason(::ChatCompletionAnthropicSchema, result::Dict) = extract_f
 """
 Build messages array for ChatCompletionSchema.
 """
-function build_messages(::ChatCompletionSchema, prompt, sys_msg)
-    msgs = normalize_messages(prompt, sys_msg)
+function build_messages(::ChatCompletionSchema, prompt, sys_msg; model_id=nothing)
+    msgs = normalize_messages(prompt, sys_msg; audio_model=model_id)
     return to_openai_messages(msgs)
 end
 
@@ -55,7 +55,7 @@ end
 Build the request payload for ChatCompletionSchema.
 """
 function build_payload(::ChatCompletionSchema, prompt, model_id::AbstractString, sys_msg, stream::Bool = false; cache=nothing, kwargs...)
-    messages = build_messages(ChatCompletionSchema(), prompt, sys_msg)
+    messages = build_messages(ChatCompletionSchema(), prompt, sys_msg; model_id)
     
     payload = Dict{String, Any}(
         "model" => model_id,
@@ -378,7 +378,7 @@ Build contents array for GeminiSchema.
 Returns a tuple: (contents, system_instruction)
 """
 function build_messages(::GeminiSchema, prompt, sys_msg; model_id=nothing)
-    normalized = normalize_messages(prompt, sys_msg)
+    normalized = normalize_messages(prompt, sys_msg; audio_model=model_id)
 
     # Extract first SystemMessage content, if any
     system_instruction = nothing

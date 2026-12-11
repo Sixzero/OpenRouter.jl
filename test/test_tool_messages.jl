@@ -350,3 +350,19 @@ end
         @test !occursin(r"[^a-zA-Z0-9_-]", out[3]["content"][1]["tool_use_id"])
     end
 end
+
+@testset "Tool audio follows all parallel outputs and is gated on replay" begin
+    url = "data:audio/mpeg;base64,SUQzBAAAAAAA"
+    msgs = tool_conversation()[1:5]
+    msgs[4] = ToolMessage(content="clip", tool_call_id="call_1", audio_data=[url])
+    input = build_payload(ResponseSchema(), msgs, "gpt-6.3-astra", nothing, false)["input"]
+    @test input[end-1]["call_id"] == "call_2"
+    @test only(input[end]["content"]) == Dict("type"=>"input_audio", "audio_url"=>url)
+    other = build_payload(ResponseSchema(), msgs, "gpt-6.2-astra", nothing, false)["input"]
+    @test occursin("Audio omitted", other[end-1]["output"])
+    @test !occursin(url, string(other))
+    @test msgs[4].audio_data == [url]
+    @test only(to_openai_messages(msgs)[end]["content"])["input_audio"]["format"] == "mp3"
+    @test any(p -> get(p, "inline_data", nothing) == Dict("mime_type"=>"audio/mpeg", "data"=>"SUQzBAAAAAAA"),
+              to_gemini_contents(msgs)[end]["parts"])
+end

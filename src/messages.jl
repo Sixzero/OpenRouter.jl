@@ -64,6 +64,7 @@ Base.@kwdef struct ToolMessage <: AbstractMessage
     name::Union{Nothing, String} = nothing
     image_data::Union{Nothing, Vector{String}} = nothing  # base64 or data URLs
     document_data::Union{Nothing, Vector{String}} = nothing  # data URLs: data:application/pdf;base64,...
+    audio_data::Union{Nothing, Vector{String}} = nothing  # inline WAV/MP3 data URLs
     extras::Union{Nothing, Dict{Symbol, Any}} = nothing
 end
 
@@ -74,17 +75,45 @@ function get_arguments(tool_call::AbstractDict)::Dict{String,Any}
 end
 
 """Create a ToolMessage from a tool_call dict and string result."""
-ToolMessage(tool_call::Dict, content::AbstractString; image_data=nothing, document_data=nothing, extras=nothing) = ToolMessage(
+ToolMessage(tool_call::Dict, content::AbstractString; image_data=nothing, document_data=nothing, audio_data=nothing, extras=nothing) = ToolMessage(
     content = content,
     tool_call_id = tool_call["id"],
     name = get(tool_call["function"], "name", nothing),
     image_data = image_data,
     document_data = document_data,
+    audio_data = audio_data,
     extras = extras
 )
 
 """Create a ToolMessage by running `fn(args::Dict{String,Any})` with the tool_call's parsed arguments."""
 ToolMessage(tool_call::Dict, fn::Function; image_data=nothing) = ToolMessage(tool_call, string(fn(get_arguments(tool_call))); image_data)
+
+# Accept provider slugs and the bare ids used after provider-specific rewriting.
+# Consult only the local catalog: constructing prompts must never fetch metadata.
+function supports_audio_input(model::AbstractString)
+    slug = resolve_model_alias(replace(model, r"\([^()]*\)$" => ""))
+    id = replace(slug, r"^[^/:]+:" => "")
+    if !occursin('/', id)
+        startswith(id, "gemini-") && (id = "google/$id")
+        startswith(id, "gpt-") && (id = "openai/$id")
+    end
+    cached = get(get_global_cache().models, id, nothing)
+    arch = cached === nothing ? nothing : cached.model.architecture
+    # Older local snapshots predate 6.3. Earlier Astra models lack audio.
+    (arch === nothing || arch.input_modalities === nothing) && return id == "openai/gpt-6.3-astra"
+    "audio" in arch.input_modalities
+end
+
+# Recheck on every request: history can be replayed against a different model.
+function filter_tool_audio!(msgs, model)
+    for (i, m) in enumerate(msgs)
+        m isa ToolMessage && !isempty(something(m.audio_data, ())) || continue
+        model !== nothing && supports_audio_input(model) && break
+        msgs[i] = ToolMessage(content=string(m.content, "\n[Audio omitted: this model does not support audio input.]"),
+            tool_call_id=m.tool_call_id, name=m.name, image_data=m.image_data, document_data=m.document_data, extras=m.extras)
+    end
+    msgs
+end
 
 """
 Normalize `prompt` + `sys_msg` into a flat vector of AbstractMessage.
@@ -97,7 +126,7 @@ Accepted `prompt` forms:
     - String            => treated as UserMessage
     - anything else     => treated as UserMessage with that content
 """
-function normalize_messages(prompt, sys_msg)
+function normalize_messages(prompt, sys_msg; audio_model=nothing)
     msgs = AbstractMessage[]
     
     if sys_msg !== nothing
@@ -121,6 +150,8 @@ function normalize_messages(prompt, sys_msg)
     else
         push!(msgs, UserMessage(content=prompt))
     end
+
+    filter_tool_audio!(msgs, audio_model)
 
     # Warn on consecutive same-type messages (ToolMessages are expected consecutive for parallel tool calls)
     for i in 2:length(msgs)
@@ -196,6 +227,15 @@ function extract_document_attributes(doc::AbstractString)::Union{Tuple{String,St
     return nothing
 end
 
+function audio_parts(url::String)
+    parts = split(url, ','; limit=2)
+    length(parts) == 2 || throw(ArgumentError("Malformed audio data URL"))
+    header, data = parts
+    header == "data:audio/wav;base64" && return ("audio/wav", data)
+    header == "data:audio/mpeg;base64" && return ("audio/mpeg", data)
+    throw(ArgumentError("Expected an inline WAV or MP3 data URL"))
+end
+
 const INVALID_DOCUMENT_NOTICE = "[Invalid document removed: corrupt or unsupported format]"
 
 # === Converters for specific providers ===
@@ -226,6 +266,11 @@ function to_openai_messages(msgs::Vector{AbstractMessage})
                         push!(pending_images, Dict("type" => "file", "file" => Dict("filename" => "document.pdf", "file_data" => doc)))
                     end
                 end
+            end
+            for url in something(m.audio_data, ())
+                mime, data = audio_parts(url)
+                push!(pending_images, Dict("type" => "input_audio", "input_audio" =>
+                    Dict("format" => mime == "audio/wav" ? "wav" : "mp3", "data" => data)))
             end
             # Flush pending images/documents when next message is not a ToolMessage
             next = i < length(msgs) ? msgs[i + 1] : nothing
@@ -534,6 +579,10 @@ function to_gemini_contents(msgs::Vector{AbstractMessage}; model_id=nothing)
                         push!(img_parts, Dict{String,Any}("inline_data" => Dict{String,Any}("mime_type" => data_type, "data" => data)))
                     end
                 end
+            end
+            for url in something(m.audio_data, ())
+                mime, data = audio_parts(url)
+                push!(img_parts, Dict("inline_data" => Dict("mime_type" => mime, "data" => data)))
             end
             # Group consecutive ToolMessages into one user message (attachments may sit between)
             if k > 1 && msgs[k-1] isa ToolMessage && !isempty(out) && out[end]["role"] == "user"
