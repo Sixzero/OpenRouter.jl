@@ -388,3 +388,38 @@ end
         end
     end
 end
+
+@testset "Astra persistent: native clock, ordered stateless tool replay" begin
+    schema = ResponseSchema()
+    model = "gpt-6.3-astra(persistent)"
+    msgs = AbstractMessage[UserMessage(content="Investigate")]
+    tools = [Dict("type" => "function", "name" => "inspect")]
+    p = build_payload(schema, msgs, model, nothing, true; tools, reasoning_effort="max", truncation="auto")
+    @test p["model"] == "gpt-6.3-astra"
+    @test !p["store"] && !haskey(p, "truncation") && !haskey(p["reasoning"], "effort")
+    @test p["reasoning"]["experimental"]["persistent"]["deadline"] == "24h"
+    @test length(tools) == 1 && last(p["tools"]) == Dict("type" => "clock")
+    output = Any[
+        Dict("type" => "reasoning_deadline", "deadline" => "2099-01-01T00:00:00Z"),
+        Dict("type" => "current_time_reminder"),
+        Dict("type" => "reasoning", "encrypted_content" => "opaque"),
+        Dict("type" => "clock_call", "call_id" => "clock1"),
+        Dict("type" => "clock_call_output", "call_id" => "clock1"),
+        Dict("type" => "message", "phase" => "commentary", "content" => [Dict("type" => "output_text", "text" => "Checking")]),
+        Dict("type" => "function_call", "name" => "inspect", "arguments" => "{}", "call_id" => "fn1")]
+    ai = AIMessage(schema, Dict("output" => output); model_id=model)
+    @test only(ai.tool_calls)["id"] == "fn1"
+    push!(msgs, ai, ToolMessage(content="OK", tool_call_id="fn1"))
+    next = build_payload(schema, msgs, model, nothing, true; tools=Dict[p["tools"]...])
+    @test length(next["tools"]) == 2
+    @test next["input"][2:end-1] == output
+    @test last(next["input"])["call_id"] == "fn1"
+    plain = build_payload(schema, msgs, "gpt-6.3-astra", nothing, false; reasoning_effort="max")
+    @test plain["reasoning"]["effort"] == "max" && !haskey(plain, "tools")
+    @test !any(i -> i["type"] == "reasoning_deadline", plain["input"])
+    output[1]["deadline"] = "2000-01-01T00:00:00Z"
+    @test_throws "24-hour deadline" build_payload(schema, msgs, model, nothing, false)
+    push!(msgs, UserMessage(content="New task"))
+    @test !any(i -> i["type"] == "clock_call", build_payload(schema, msgs, model, nothing, false)["input"])
+    @test_throws ArgumentError OpenRouter.parse_provider_model("openrouter:openai/$model")
+end

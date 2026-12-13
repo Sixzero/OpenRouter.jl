@@ -1,6 +1,15 @@
 using HTTP
 using JSON3
 
+# Hosts that replace the OpenAI route with a proxy may explicitly retain the
+# native route for Persistent. Never forward a proxy token to the native host.
+const NATIVE_PERSISTENT = Ref{Union{Nothing,ProviderInfo}}(nothing)
+function retain_native_persistent!()
+    native = get_provider_info("openai")
+    native.base_url == "https://api.openai.com/v1" || error("Retain native OpenAI before configuring the proxy")
+    NATIVE_PERSISTENT[] = deepcopy(native)
+end
+
 """
     aigen_raw(prompt, provider_model::String; 
               schema::Union{AbstractRequestSchema, Nothing} = nothing,
@@ -42,6 +51,15 @@ function aigen_raw(prompt, provider_model::String;
     end
 
     provider_info, model_id, provider_endpoint = parse_provider_model(resolved_model)
+    if endswith(resolved_model, "(persistent)")
+        if NATIVE_PERSISTENT[] !== nothing && provider_info.base_url != NATIVE_PERSISTENT[].base_url
+            provider_info = NATIVE_PERSISTENT[]
+            api_key = nothing
+        end
+        provider_info.base_url == "https://api.openai.com/v1" && (schema === nothing || schema isa ResponseSchema) ||
+            throw(ArgumentError("Persistent needs the native OpenAI Responses API"))
+        model_id = PERSISTENT_ASTRA
+    end
     
     # Record start time for elapsed calculation
     start_time = time()
@@ -376,6 +394,9 @@ function parse_provider_model(provider_model::AbstractString; endpoint_fetcher=l
     lookup_model_id = suffix_m === nothing ? model_id : suffix_m.captures[1]
     model_suffix    = suffix_m === nothing ? "" : suffix_m.captures[2]
 
+    if model_suffix == "(persistent)" && (lowercase(provider_name) != "openai" || lookup_model_id != "openai/gpt-6.3-astra")
+        throw(ArgumentError("Persistent is available only for openai:openai/gpt-6.3-astra"))
+    end
     # Get provider info
     provider_info = get_provider_info(lowercase(provider_name))
     provider_info === nothing && throw(ArgumentError("Unknown provider: $provider_name. Available: $(join(sort(list_known_providers()), ", "))"))
@@ -635,7 +656,8 @@ function AIMessage(schema::AbstractRequestSchema, result::Dict;
         reasoning = extract_reasoning(schema, result),
         tool_calls = tool_calls,
         image_data = image_data,
-        reasoning_items = (items = extract_reasoning_items(schema, result)),
+        reasoning_items = (items = schema isa ResponseSchema && model_id == PERSISTENT_ASTRA ?
+            collect(Any, get(result, "output", Any[])) : extract_reasoning_items(schema, result)),
         reasoning_model = items === nothing || model_id === nothing ? nothing : String(model_id),
     )
 end

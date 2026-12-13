@@ -21,8 +21,52 @@ function build_url(schema::ResponseSchema, base_url::String, model_id::AbstractS
     return "$base_url/responses"
 end
 
+const PERSISTENT_ASTRA = "gpt-6.3-astra(persistent)"
+
+# Stateless Responses requires every output item in order, not just reasoning
+# and reconstructed calls. Only replay the active turn: a new user request
+# must not inherit a prior task's deadline or its clock events.
+function persistent_output(msg::AIMessage)
+    msg.reasoning_model == PERSISTENT_ASTRA || return nothing
+    items = msg.reasoning_items
+    isempty(something(items, ())) && return nothing
+    calls = [get(it, "call_id", nothing) for it in items if get(it, "type", "") == "function_call"]
+    calls == [tc["id"] for tc in something(msg.tool_calls, ())] ||
+        throw(ArgumentError("Persistent tool history changed; cannot resume the original turn"))
+    return items
+end
+
+function configure_persistent!(payload)
+    # Tool execution time counts. Returning a late tool result would be an
+    # HTTP 400, not a response.incomplete; never silently renew the budget.
+    for item in Iterators.reverse(payload["input"])
+        get(item, "type", "") == "reasoning_deadline" || continue
+        cutoff = get(item, "deadline", "")
+        if cutoff isa AbstractString && endswith(cutoff, "Z")
+            deadline = tryparse(DateTime, chop(cutoff))
+            deadline !== nothing && now(UTC) >= deadline &&
+                throw(ArgumentError("Persistent reasoning reached its 24-hour deadline. Send a new message to continue."))
+        end
+        break
+    end
+    payload["store"] = false
+    payload["include"] = union(payload["include"], ["reasoning.encrypted_content"])
+    for key in ("truncation", "temperature", "top_p")
+        delete!(payload, key)
+    end
+    config = Dict{String,Any}(payload["reasoning"])
+    delete!(config, "effort")
+    config["experimental"] = Dict("persistent" => Dict("deadline" => "24h"))
+    payload["reasoning"] = config
+    tools = Any[get(payload, "tools", ())...]
+    any(t -> get(t, "type", "") == "clock", tools) || push!(tools, Dict("type" => "clock"))
+    payload["tools"] = tools
+end
+
 # Build payload for Responses API
 function build_payload(schema::ResponseSchema, prompt, model_id::AbstractString, sys_msg, stream::Bool; reasoning=nothing, kwargs...)
+    persistent = model_id == PERSISTENT_ASTRA
+    persistent && (model_id = "gpt-6.3-astra")
     payload = Dict{String, Any}(
         "model" => model_id,
         "stream" => stream,
@@ -38,7 +82,15 @@ function build_payload(schema::ResponseSchema, prompt, model_id::AbstractString,
     # message never splits parallel function_call_outputs.
     input_items = Any[]
     pending_tool_parts = Any[]
+    last_user = something(findlast(m -> m isa UserMessage, input_msgs), 0)
     for (i, msg) in enumerate(input_msgs)
+        if persistent && i > last_user && msg isa AIMessage
+            output = persistent_output(msg)
+            if output !== nothing
+                append!(input_items, output)
+                continue
+            end
+        end
         if msg isa ToolMessage
             push!(input_items, Dict{String,Any}(
                 "type" => "function_call_output", "call_id" => msg.tool_call_id, "output" => msg.content))
@@ -94,6 +146,8 @@ function build_payload(schema::ResponseSchema, prompt, model_id::AbstractString,
         end
     end
     
+    persistent && configure_persistent!(payload)
+
     # Route every turn of one conversation to the same prompt-cache shard (and let
     # CLIProxyAPI scope Codex caching on /v1/responses, where headers alone don't).
     if !haskey(payload, "prompt_cache_key")
