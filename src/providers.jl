@@ -904,12 +904,16 @@ const NATIVE_PRICING = Dict{String,Dict{String,Pricing}}(
     ),
 )
 
-# Models a catalog provider serves natively before OpenRouter lists a paid id (OpenRouter has
-# only `meta/muse-ember-1.1:free` so far). Used only when the catalog has no row; drop an
-# entry once OpenRouter lists the paid id.
+# Prices for native models missing from the catalog, or whose catalog row has no
+# endpoint for the native provider. Unlike NATIVE_PRICING these are not exported
+# as catalog endpoints; they only keep an explicitly requested native route alive.
 const CATALOG_GAP_PRICING = Dict{String,Dict{String,Pricing}}(
     # dev.meta.ai/models/muse-ember, 2026-12-08 (input, output, cached input; $0 intro week not modelled)
     "meta" => Dict("meta/muse-ember-1.1" => per_million(0.07, 0.35, 0.002)),
+    # api-docs.deepseek.com/quick_start/pricing: V4.1-Flash-1214 OFF-PEAK,
+    # matching OpenRouter's catalog base price. Time-of-day overrides are not
+    # modelled by the existing cost pipeline.
+    "deepseek" => Dict("deepseek/deepseek-v4.1-flash-1214" => per_million(0.15, 0.60, 0.003)),
 )
 
 const ZERO_PRICING = Pricing("0", "0", "0", "0", "0", "0", nothing, nothing, nothing, "0", nothing, nothing)

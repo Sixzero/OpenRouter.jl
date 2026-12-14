@@ -179,6 +179,9 @@ const DEEPSEEK_MODEL_MAP = Dict{String,String}(
     # updated 2026-09-10); the versioned id 400s with "supported API model names
     # are deepseek-flash, deepseek-v4-pro".
     "deepseek/deepseek-v4.1-flash" => "deepseek-flash",
+    # The dated OpenRouter id pins the release for reporting; the native API
+    # exposes that same V4.1-Flash-1214 release as `deepseek-flash`.
+    "deepseek/deepseek-v4.1-flash-1214" => "deepseek-flash",
 )
 
 function deepseek_model_transform(model_id::AbstractString)::AbstractString

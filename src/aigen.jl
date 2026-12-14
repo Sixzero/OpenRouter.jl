@@ -428,6 +428,8 @@ function parse_provider_model(provider_model::AbstractString; endpoint_fetcher=l
         return provider_info, transformed_model_id, create_stub_endpoint(provider_name, lookup_model_id; pricing)
     end
 
+    gap = get(get(CATALOG_GAP_PRICING, lc_name, Dict{String,Pricing}()), lookup_model_id, nothing)
+
     # Get the cached model with endpoints
     cached_model = get_model(lookup_model_id; fetch_endpoints=true, endpoint_fetcher=endpoint_fetcher)
     # OpenCode Go lists models OpenRouter never will (stealth/free ids like `hungerg-free`):
@@ -439,7 +441,6 @@ function parse_provider_model(provider_model::AbstractString; endpoint_fetcher=l
         return provider_info, transformed_model_id, create_stub_endpoint_zero_pricing(provider_name, lookup_model_id)
     end
     if cached_model === nothing
-        gap = get(get(CATALOG_GAP_PRICING, lc_name, Dict{String,Pricing}()), lookup_model_id, nothing)
         if gap !== nothing
             transformed_model_id = transform_model_name(provider_info, lookup_model_id) * model_suffix
             return provider_info, transformed_model_id, create_stub_endpoint(provider_name, lookup_model_id; pricing=gap)
@@ -467,11 +468,16 @@ function parse_provider_model(provider_model::AbstractString; endpoint_fetcher=l
     twin_slug, price_mult = get(PRICED_AS, lc_name, (lc_name, 1.0))
     provider_lower = twin_slug
     provider_endpoint = find_provider_endpoint(cached_model, provider_lower)
-    if provider_endpoint === nothing
+    if provider_endpoint === nothing && gap === nothing
         # A cached provider list can predate a new hosting endpoint. Refresh once
         # before rejecting the route, without refetching the entire catalog.
+        # A known gap price skips this request: repeated refreshes could never
+        # succeed, and an OpenRouter outage must not break the native route.
         cached_model = get_model(lookup_model_id; refresh_endpoints=true, endpoint_fetcher=endpoint_fetcher)
         provider_endpoint = find_provider_endpoint(cached_model, provider_lower)
+    end
+    if provider_endpoint === nothing && gap !== nothing
+        provider_endpoint = create_stub_endpoint(provider_name, lookup_model_id; pricing=gap)
     end
     if provider_endpoint === nothing
         available = join([ep.provider_name for ep in cached_model.endpoints.endpoints], ", ")
