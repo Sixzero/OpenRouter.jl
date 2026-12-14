@@ -36,7 +36,18 @@ function persistent_output(msg::AIMessage)
     return items
 end
 
-function configure_persistent!(payload)
+const PERSISTENT_CONFIG = Dict("persistent" => Dict("deadline" => "24h"))
+
+# The API accepts request-level persistent reasoning only on a conversation's
+# first request. Once earlier turns exist (prior plain turns, or a finished
+# Persistent turn replayed as text), the request-level settings must stay
+# ordinary and the switch is an input item placed before the turn's user
+# message. Re-emitting it at the same spot keeps it in its original position
+# on every continuation of that turn, and a new turn gets a fresh deadline.
+persistent_update() = Dict{String,Any}("type" => "configuration_update",
+    "reasoning" => Dict("experimental" => PERSISTENT_CONFIG))
+
+function configure_persistent!(payload; switched::Bool=false)
     # Tool execution time counts. Returning a late tool result would be an
     # HTTP 400, not a response.incomplete; never silently renew the budget.
     for item in Iterators.reverse(payload["input"])
@@ -54,10 +65,12 @@ function configure_persistent!(payload)
     for key in ("truncation", "temperature", "top_p")
         delete!(payload, key)
     end
-    config = Dict{String,Any}(payload["reasoning"])
-    delete!(config, "effort")
-    config["experimental"] = Dict("persistent" => Dict("deadline" => "24h"))
-    payload["reasoning"] = config
+    if !switched
+        config = Dict{String,Any}(payload["reasoning"])
+        delete!(config, "effort")
+        config["experimental"] = PERSISTENT_CONFIG
+        payload["reasoning"] = config
+    end
     tools = Any[get(payload, "tools", ())...]
     any(t -> get(t, "type", "") == "clock", tools) || push!(tools, Dict("type" => "clock"))
     payload["tools"] = tools
@@ -83,7 +96,9 @@ function build_payload(schema::ResponseSchema, prompt, model_id::AbstractString,
     input_items = Any[]
     pending_tool_parts = Any[]
     last_user = something(findlast(m -> m isa UserMessage, input_msgs), 0)
+    switched = persistent && any(m -> m isa AIMessage, input_msgs[1:max(last_user - 1, 0)])
     for (i, msg) in enumerate(input_msgs)
+        switched && i == last_user && push!(input_items, persistent_update())
         if persistent && i > last_user && msg isa AIMessage
             output = persistent_output(msg)
             if output !== nothing
@@ -146,7 +161,7 @@ function build_payload(schema::ResponseSchema, prompt, model_id::AbstractString,
         end
     end
     
-    persistent && configure_persistent!(payload)
+    persistent && configure_persistent!(payload; switched)
 
     # Route every turn of one conversation to the same prompt-cache shard (and let
     # CLIProxyAPI scope Codex caching on /v1/responses, where headers alone don't).
