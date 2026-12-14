@@ -38,16 +38,14 @@ end
 
 const PERSISTENT_CONFIG = Dict("persistent" => Dict("deadline" => "24h"))
 
-# The API accepts request-level persistent reasoning only on a conversation's
-# first request. Once earlier turns exist (prior plain turns, or a finished
-# Persistent turn replayed as text), the request-level settings must stay
-# ordinary and the switch is an input item placed before the turn's user
-# message. Re-emitting it at the same spot keeps it in its original position
-# on every continuation of that turn, and a new turn gets a fresh deadline.
+# Request-level persistent reasoning plus the hosted clock are always required,
+# but once earlier turns exist the API also needs the switch recorded as an
+# input item before the turn's user message (re-emitted at the same spot on
+# every continuation of that turn; a new turn gets a fresh deadline).
 persistent_update() = Dict{String,Any}("type" => "configuration_update",
     "reasoning" => Dict("experimental" => PERSISTENT_CONFIG))
 
-function configure_persistent!(payload; switched::Bool=false)
+function configure_persistent!(payload)
     # Tool execution time counts. Returning a late tool result would be an
     # HTTP 400, not a response.incomplete; never silently renew the budget.
     for item in Iterators.reverse(payload["input"])
@@ -65,9 +63,6 @@ function configure_persistent!(payload; switched::Bool=false)
     for key in ("truncation", "temperature", "top_p")
         delete!(payload, key)
     end
-    # The hosted clock is validated against request-level reasoning, so it
-    # only exists when Persistent is set there (a conversation's first request).
-    switched && return
     config = Dict{String,Any}(payload["reasoning"])
     delete!(config, "effort")
     config["experimental"] = PERSISTENT_CONFIG
@@ -162,7 +157,7 @@ function build_payload(schema::ResponseSchema, prompt, model_id::AbstractString,
         end
     end
     
-    persistent && configure_persistent!(payload; switched)
+    persistent && configure_persistent!(payload)
 
     # Route every turn of one conversation to the same prompt-cache shard (and let
     # CLIProxyAPI scope Codex caching on /v1/responses, where headers alone don't).
