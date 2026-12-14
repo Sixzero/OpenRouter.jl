@@ -65,12 +65,13 @@ function configure_persistent!(payload; switched::Bool=false)
     for key in ("truncation", "temperature", "top_p")
         delete!(payload, key)
     end
-    if !switched
-        config = Dict{String,Any}(payload["reasoning"])
-        delete!(config, "effort")
-        config["experimental"] = PERSISTENT_CONFIG
-        payload["reasoning"] = config
-    end
+    # The hosted clock is validated against request-level reasoning, so it
+    # only exists when Persistent is set there (a conversation's first request).
+    switched && return
+    config = Dict{String,Any}(payload["reasoning"])
+    delete!(config, "effort")
+    config["experimental"] = PERSISTENT_CONFIG
+    payload["reasoning"] = config
     tools = Any[get(payload, "tools", ())...]
     any(t -> get(t, "type", "") == "clock", tools) || push!(tools, Dict("type" => "clock"))
     payload["tools"] = tools
