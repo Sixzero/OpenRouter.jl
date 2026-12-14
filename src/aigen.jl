@@ -1,14 +1,9 @@
 using HTTP
 using JSON3
 
-# Hosts that replace the OpenAI route with a proxy may explicitly retain the
-# native route for Persistent. Never forward a proxy token to the native host.
-const NATIVE_PERSISTENT = Ref{Union{Nothing,ProviderInfo}}(nothing)
-function retain_native_persistent!()
-    native = get_provider_info("openai")
-    native.base_url == "https://api.openai.com/v1" || error("Retain native OpenAI before configuring the proxy")
-    NATIVE_PERSISTENT[] = deepcopy(native)
-end
+# Persistent used to bypass CLIProxyAPI; it now goes through it like every
+# other OpenAI request. Kept as a no-op so agents that still call it load.
+retain_native_persistent!() = nothing
 
 """
     aigen_raw(prompt, provider_model::String; 
@@ -52,12 +47,8 @@ function aigen_raw(prompt, provider_model::String;
 
     provider_info, model_id, provider_endpoint = parse_provider_model(resolved_model)
     if endswith(resolved_model, "(persistent)")
-        if NATIVE_PERSISTENT[] !== nothing && provider_info.base_url != NATIVE_PERSISTENT[].base_url
-            provider_info = NATIVE_PERSISTENT[]
-            api_key = nothing
-        end
-        provider_info.base_url == "https://api.openai.com/v1" && (schema === nothing || schema isa ResponseSchema) ||
-            throw(ArgumentError("Persistent needs the native OpenAI Responses API"))
+        something(schema, provider_info.schema) isa ResponseSchema ||
+            throw(ArgumentError("Persistent needs the OpenAI Responses API"))
         model_id = PERSISTENT_ASTRA
     end
     

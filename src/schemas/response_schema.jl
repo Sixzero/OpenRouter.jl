@@ -38,16 +38,17 @@ end
 
 const PERSISTENT_CONFIG = Dict("persistent" => Dict("deadline" => "24h"))
 
-# Verified against the live API (2026-12-14): request-level persistent reasoning
-# and the hosted clock are accepted only on a conversation's first request.
-# After earlier turns the request stays ordinary (no clock in `tools`) and the
-# switch is this input item, which adds the clock itself. It sits before the
-# turn's user message and is re-emitted there on every continuation of the turn.
+# Verified live (2026-12-14), native API and CLIProxyAPI alike: Persistent is
+# switched on by this input item, which also adds the hosted clock. The request
+# itself stays ordinary: request-level persistent is rejected after the first
+# request, and CLIProxyAPI rejects a `clock` tool outright ("Unsupported tool
+# type"). The item sits before the active turn's user message and is re-emitted
+# there on every continuation; a new turn gets its own item and a fresh deadline.
 persistent_update() = Dict{String,Any}("type" => "configuration_update",
     "reasoning" => Dict("experimental" => PERSISTENT_CONFIG),
     "tools" => Dict("add" => Any[Dict("definition" => Dict("type" => "clock"))]))
 
-function configure_persistent!(payload; switched::Bool=false)
+function configure_persistent!(payload)
     # Tool execution time counts. Returning a late tool result would be an
     # HTTP 400, not a response.incomplete; never silently renew the budget.
     for item in Iterators.reverse(payload["input"])
@@ -65,14 +66,6 @@ function configure_persistent!(payload; switched::Bool=false)
     for key in ("truncation", "temperature", "top_p")
         delete!(payload, key)
     end
-    switched && return
-    config = Dict{String,Any}(payload["reasoning"])
-    delete!(config, "effort")
-    config["experimental"] = PERSISTENT_CONFIG
-    payload["reasoning"] = config
-    tools = Any[get(payload, "tools", ())...]
-    any(t -> get(t, "type", "") == "clock", tools) || push!(tools, Dict("type" => "clock"))
-    payload["tools"] = tools
 end
 
 # Build payload for Responses API
@@ -95,9 +88,8 @@ function build_payload(schema::ResponseSchema, prompt, model_id::AbstractString,
     input_items = Any[]
     pending_tool_parts = Any[]
     last_user = something(findlast(m -> m isa UserMessage, input_msgs), 0)
-    switched = persistent && any(m -> m isa AIMessage, input_msgs[1:max(last_user - 1, 0)])
     for (i, msg) in enumerate(input_msgs)
-        switched && i == last_user && push!(input_items, persistent_update())
+        persistent && i == last_user && push!(input_items, persistent_update())
         if persistent && i > last_user && msg isa AIMessage
             output = persistent_output(msg)
             if output !== nothing
@@ -160,7 +152,7 @@ function build_payload(schema::ResponseSchema, prompt, model_id::AbstractString,
         end
     end
     
-    persistent && configure_persistent!(payload; switched)
+    persistent && configure_persistent!(payload)
 
     # Route every turn of one conversation to the same prompt-cache shard (and let
     # CLIProxyAPI scope Codex caching on /v1/responses, where headers alone don't).

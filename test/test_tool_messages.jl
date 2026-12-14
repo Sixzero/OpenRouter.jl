@@ -389,16 +389,19 @@ end
     end
 end
 
-@testset "Astra persistent: native clock, ordered stateless tool replay" begin
+@testset "Astra persistent: configuration_update switch, ordered stateless tool replay" begin
     schema = ResponseSchema()
     model = "gpt-6.3-astra(persistent)"
+    upd = OpenRouter.persistent_update()
+    @test upd["tools"]["add"][1]["definition"] == Dict("type" => "clock")
     msgs = AbstractMessage[UserMessage(content="Investigate")]
     tools = [Dict("type" => "function", "name" => "inspect")]
-    p = build_payload(schema, msgs, model, nothing, true; tools, reasoning_effort="max", truncation="auto")
+    p = build_payload(schema, msgs, model, nothing, true; tools, truncation="auto")
     @test p["model"] == "gpt-6.3-astra"
-    @test !p["store"] && !haskey(p, "truncation") && !haskey(p["reasoning"], "effort")
-    @test p["reasoning"]["experimental"]["persistent"]["deadline"] == "24h"
-    @test length(tools) == 1 && last(p["tools"]) == Dict("type" => "clock")
+    @test !p["store"] && !haskey(p, "truncation") && "reasoning.encrypted_content" in p["include"]
+    # Even on the first request: no request-level persistent, no clock tool (CLIProxyAPI rejects it).
+    @test !haskey(p["reasoning"], "experimental") && p["tools"] == tools
+    @test length(p["input"]) == 2 && p["input"][1] == upd && p["input"][2]["role"] == "user"
     output = Any[
         Dict("type" => "reasoning_deadline", "deadline" => "2099-01-01T00:00:00Z"),
         Dict("type" => "current_time_reminder"),
@@ -410,32 +413,21 @@ end
     ai = AIMessage(schema, Dict("output" => output); model_id=model)
     @test only(ai.tool_calls)["id"] == "fn1"
     push!(msgs, ai, ToolMessage(content="OK", tool_call_id="fn1"))
-    next = build_payload(schema, msgs, model, nothing, true; tools=Dict[p["tools"]...])
-    @test length(next["tools"]) == 2
-    @test next["input"][2:end-1] == output
+    next = build_payload(schema, msgs, model, nothing, true; tools)
+    @test next["input"][1] == upd && next["input"][3:end-1] == output
     @test last(next["input"])["call_id"] == "fn1"
+    @test count(i -> get(i, "type", "") == "configuration_update", next["input"]) == 1
     plain = build_payload(schema, msgs, "gpt-6.3-astra", nothing, false; reasoning_effort="max")
     @test plain["reasoning"]["effort"] == "max" && !haskey(plain, "tools")
-    @test !any(i -> i["type"] == "reasoning_deadline", plain["input"])
+    @test !any(i -> get(i, "type", "") in ("reasoning_deadline", "configuration_update"), plain["input"])
     output[1]["deadline"] = "2000-01-01T00:00:00Z"
     @test_throws "24-hour deadline" build_payload(schema, msgs, model, nothing, false)
+    # A new turn: old clock events dropped, one fresh update right before the new user message.
     push!(msgs, UserMessage(content="New task"))
-    later = build_payload(schema, msgs, model, nothing, false; reasoning_effort="max")
-    @test !any(i -> i["type"] == "clock_call", later["input"])
-    # Not the first request: ordinary request, the switch item (which adds the clock) before the turn.
-    @test later["reasoning"]["effort"] == "max" && !haskey(later["reasoning"], "experimental")
-    @test later["input"][end-1]["tools"]["add"][1]["definition"] == Dict("type" => "clock")
-    @test later["input"][end-1] == OpenRouter.persistent_update() && later["input"][end]["role"] == "user"
+    later = build_payload(schema, msgs, model, nothing, false; reasoning_effort="high")
+    @test !any(i -> get(i, "type", "") == "clock_call", later["input"])
+    @test later["input"][end-1] == upd && later["input"][end]["role"] == "user"
     @test count(i -> get(i, "type", "") == "configuration_update", later["input"]) == 1
-    @test !haskey(later, "tools") && !later["store"]
-    # Switching mid-conversation: the update keeps its spot through the turn's tool loop.
-    turn = AIMessage(schema, Dict("output" => Any[Dict("type" => "function_call", "name" => "inspect", "arguments" => "{}", "call_id" => "fn2")]); model_id=model)
-    push!(msgs, turn, ToolMessage(content="OK", tool_call_id="fn2"))
-    cont = build_payload(schema, msgs, model, nothing, false)
-    upd = findfirst(i -> get(i, "type", "") == "configuration_update", cont["input"])
-    @test cont["input"][upd + 1]["role"] == "user" && cont["input"][end]["call_id"] == "fn2"
-    @test !haskey(cont["reasoning"], "experimental")
-    withtools = build_payload(schema, msgs, model, nothing, false; tools)
-    @test !any(t -> get(t, "type", "") == "clock", withtools["tools"])
+    @test later["reasoning"]["effort"] == "high" && !haskey(later, "tools")
     @test_throws ArgumentError OpenRouter.parse_provider_model("openrouter:openai/$model")
 end
