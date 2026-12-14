@@ -38,14 +38,16 @@ end
 
 const PERSISTENT_CONFIG = Dict("persistent" => Dict("deadline" => "24h"))
 
-# Request-level persistent reasoning plus the hosted clock are always required,
-# but once earlier turns exist the API also needs the switch recorded as an
-# input item before the turn's user message (re-emitted at the same spot on
-# every continuation of that turn; a new turn gets a fresh deadline).
+# Verified against the live API (2026-12-14): request-level persistent reasoning
+# and the hosted clock are accepted only on a conversation's first request.
+# After earlier turns the request stays ordinary (no clock in `tools`) and the
+# switch is this input item, which adds the clock itself. It sits before the
+# turn's user message and is re-emitted there on every continuation of the turn.
 persistent_update() = Dict{String,Any}("type" => "configuration_update",
-    "reasoning" => Dict("experimental" => PERSISTENT_CONFIG))
+    "reasoning" => Dict("experimental" => PERSISTENT_CONFIG),
+    "tools" => Dict("add" => Any[Dict("definition" => Dict("type" => "clock"))]))
 
-function configure_persistent!(payload)
+function configure_persistent!(payload; switched::Bool=false)
     # Tool execution time counts. Returning a late tool result would be an
     # HTTP 400, not a response.incomplete; never silently renew the budget.
     for item in Iterators.reverse(payload["input"])
@@ -63,6 +65,7 @@ function configure_persistent!(payload)
     for key in ("truncation", "temperature", "top_p")
         delete!(payload, key)
     end
+    switched && return
     config = Dict{String,Any}(payload["reasoning"])
     delete!(config, "effort")
     config["experimental"] = PERSISTENT_CONFIG
@@ -157,7 +160,7 @@ function build_payload(schema::ResponseSchema, prompt, model_id::AbstractString,
         end
     end
     
-    persistent && configure_persistent!(payload)
+    persistent && configure_persistent!(payload; switched)
 
     # Route every turn of one conversation to the same prompt-cache shard (and let
     # CLIProxyAPI scope Codex caching on /v1/responses, where headers alone don't).

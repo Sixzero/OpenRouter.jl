@@ -422,17 +422,20 @@ end
     push!(msgs, UserMessage(content="New task"))
     later = build_payload(schema, msgs, model, nothing, false; reasoning_effort="max")
     @test !any(i -> i["type"] == "clock_call", later["input"])
-    # Not the first request: request-level persistent + clock stay, plus the switch item before the turn.
-    @test later["reasoning"]["experimental"] == OpenRouter.PERSISTENT_CONFIG && !haskey(later["reasoning"], "effort")
+    # Not the first request: ordinary request, the switch item (which adds the clock) before the turn.
+    @test later["reasoning"]["effort"] == "max" && !haskey(later["reasoning"], "experimental")
+    @test later["input"][end-1]["tools"]["add"][1]["definition"] == Dict("type" => "clock")
     @test later["input"][end-1] == OpenRouter.persistent_update() && later["input"][end]["role"] == "user"
     @test count(i -> get(i, "type", "") == "configuration_update", later["input"]) == 1
-    @test later["tools"] == [Dict("type" => "clock")] && !later["store"]
+    @test !haskey(later, "tools") && !later["store"]
     # Switching mid-conversation: the update keeps its spot through the turn's tool loop.
     turn = AIMessage(schema, Dict("output" => Any[Dict("type" => "function_call", "name" => "inspect", "arguments" => "{}", "call_id" => "fn2")]); model_id=model)
     push!(msgs, turn, ToolMessage(content="OK", tool_call_id="fn2"))
     cont = build_payload(schema, msgs, model, nothing, false)
     upd = findfirst(i -> get(i, "type", "") == "configuration_update", cont["input"])
     @test cont["input"][upd + 1]["role"] == "user" && cont["input"][end]["call_id"] == "fn2"
-    @test cont["reasoning"]["experimental"] == OpenRouter.PERSISTENT_CONFIG
+    @test !haskey(cont["reasoning"], "experimental")
+    withtools = build_payload(schema, msgs, model, nothing, false; tools)
+    @test !any(t -> get(t, "type", "") == "clock", withtools["tools"])
     @test_throws ArgumentError OpenRouter.parse_provider_model("openrouter:openai/$model")
 end
