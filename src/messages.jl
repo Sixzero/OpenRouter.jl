@@ -101,6 +101,7 @@ function supports_audio_input(model::AbstractString)
         startswith(id, "gemini-") && (id = "google/$id")
         startswith(id, "gpt-") && (id = "openai/$id")
     end
+    id = astra_base_id(id)
     id in AUDIO_INPUT_MODELS && return true
     cached = get(get_global_cache().models, id, nothing)
     arch = cached === nothing ? nothing : cached.model.architecture

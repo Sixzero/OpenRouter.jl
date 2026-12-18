@@ -295,6 +295,10 @@ function update_db(;
     return cache
 end
 
+# Astra Ultra is priced separately, but shares the base catalog's context,
+# endpoint metadata and input modalities. Never fetch the synthetic id upstream.
+astra_base_id(id::AbstractString) = replace(id, r"^(openai/gpt-[\d.]+-astra)-ultra$" => s"\1")
+
 function get_model(
     model_id::AbstractString;
     api_key::String = get(ENV, "OPENROUTER_API_KEY", ""),
@@ -302,6 +306,7 @@ function get_model(
     refresh_endpoints::Bool = false,
     endpoint_fetcher = list_endpoints
 )::Union{CachedModel, Nothing}
+    model_id = astra_base_id(model_id)
     cache = get_global_cache()
     if !haskey(cache.models, model_id) && (isempty(cache.models) || now() - cache.last_full_refresh > Minute(10))
         cache = update_db(api_key=api_key, fetch_endpoints=false)
