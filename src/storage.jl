@@ -295,8 +295,7 @@ function update_db(;
     return cache
 end
 
-# Astra Ultra is priced separately, but shares the base catalog's context,
-# endpoint metadata and input modalities. Never fetch the synthetic id upstream.
+# Resolve the retired alias in old runs to ordinary Astra, never a new endpoint.
 astra_base_id(id::AbstractString) = replace(id, r"^(openai/gpt-[\d.]+-astra)-ultra$" => s"\1")
 
 function get_model(

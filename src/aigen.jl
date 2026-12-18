@@ -385,18 +385,12 @@ function parse_provider_model(provider_model::AbstractString; endpoint_fetcher=l
     lookup_model_id = suffix_m === nothing ? model_id : suffix_m.captures[1]
     model_suffix    = suffix_m === nothing ? "" : suffix_m.captures[2]
 
-    # Resolve the real route with the selected effort. Only the per-call billing
-    # endpoint carries the Ultra id; neither the proxy nor the cache sees it.
-    base_id = astra_base_id(lookup_model_id)
-    if base_id != lookup_model_id
-        lowercase(provider_name) == "openai" && model_suffix == "(xhigh)" ||
-            throw(ArgumentError("Astra Ultra requires native OpenAI with xhigh effort"))
-        info, wire, endpoint = parse_provider_model("openai:$base_id$model_suffix"; endpoint_fetcher)
-        priced = deepcopy(endpoint)
-        # Both keys participate in promo matching. Preserve the provider in the label.
-        priced.name = "$(endpoint.provider_name) | $lookup_model_id"
-        priced.model_name = lookup_model_id
-        return info, wire, priced
+    # In-flight requests from an older backend can still carry the retired alias.
+    # Use the regular Astra endpoint, including its ordinary pricing and effort.
+    if astra_base_id(lookup_model_id) != lookup_model_id
+        lowercase(provider_name) == "openai" || throw(ArgumentError("Retired Astra alias requires native OpenAI"))
+        lookup_model_id = astra_base_id(lookup_model_id)
+        model_suffix = ""
     end
 
     if model_suffix == "(persistent)" && (lowercase(provider_name) != "openai" || lookup_model_id != "openai/gpt-6.3-astra")
