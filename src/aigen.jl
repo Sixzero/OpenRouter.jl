@@ -46,6 +46,12 @@ function aigen_raw(prompt, provider_model::String;
     end
 
     provider_info, model_id, provider_endpoint = parse_provider_model(resolved_model)
+    fast = replace(resolved_model, r"\([^)]+\)$" => "") == "openai:$ASTRA_FAST_ID"
+    streamcallback isa HttpStreamHooks && (streamcallback.astra_fast = fast)
+    if fast
+        something(schema, provider_info.schema) isa ResponseSchema || throw(ArgumentError("Astra Fast requires Responses"))
+        kwargs = pairs((; kwargs..., service_tier="priority"))
+    end
     if endswith(resolved_model, "(persistent)")
         something(schema, provider_info.schema) isa ResponseSchema ||
             throw(ArgumentError("Persistent needs the OpenAI Responses API"))
@@ -57,6 +63,9 @@ function aigen_raw(prompt, provider_model::String;
     
     result = _aigen_core(prompt, provider_info, model_id, provider_endpoint; schema, api_key, sys_msg, streamcallback, kwargs...)
     
+    if fast
+        provider_endpoint = astra_served_endpoint(provider_endpoint, result)
+    end
     elapsed = time() - start_time
     
     # Get schema for extraction if not provided
@@ -385,9 +394,12 @@ function parse_provider_model(provider_model::AbstractString; endpoint_fetcher=l
     lookup_model_id = suffix_m === nothing ? model_id : suffix_m.captures[1]
     model_suffix    = suffix_m === nothing ? "" : suffix_m.captures[2]
 
-    # In-flight requests from an older backend can still carry the retired alias.
-    # Use the regular Astra endpoint, including its ordinary pricing and effort.
-    if astra_base_id(lookup_model_id) != lookup_model_id
+    if lookup_model_id == ASTRA_FAST_ID
+        provider_name == "openai" && (isempty(model_suffix) || occursin(r"^\((low|medium|high|xhigh|max)\)$", model_suffix)) ||
+            throw(ArgumentError("Astra Fast requires native OpenAI and an ordinary effort"))
+        lookup_model_id = ASTRA_BASE_ID
+    elseif astra_base_id(lookup_model_id) != lookup_model_id
+        # Old Ultra aliases retain neither their forced effort nor an extra charge.
         lowercase(provider_name) == "openai" || throw(ArgumentError("Retired Astra alias requires native OpenAI"))
         lookup_model_id = astra_base_id(lookup_model_id)
         model_suffix = ""
@@ -524,11 +536,20 @@ const PRICED_AS = Dict{String,Tuple{String,Float64}}(
     "vertex_eu" => ("anthropic", EU_PRICE_FACTOR),
 )
 
-scale_pricing(::Nothing, ::Float64) = nothing
-function scale_pricing(p::Pricing, k::Float64)
+# A request is not proof of service. A missing tier or a downgrade always costs
+# the ordinary Astra rate; keep the cached endpoint (including its promo key) intact.
+function astra_served_endpoint(ep::ProviderEndpoint, response)
+    response isa AbstractDict && get(response, "service_tier", nothing) == "priority" || return ep
+    priced = deepcopy(ep)
+    priced.pricing = scale_pricing(ep.pricing, 2.0; tokens_only=true)
+    return priced
+end
+
+scale_pricing(::Nothing, ::Float64; tokens_only=false) = nothing
+function scale_pricing(p::Pricing, k::Float64; tokens_only=false)
     sc(x) = (v = x === nothing ? nothing : tryparse(Float64, x); v === nothing || v < 0 ? x : string(v * k))  # keep -1 sentinels
-    Pricing(; prompt=sc(p.prompt), completion=sc(p.completion), request=sc(p.request),
-        image=sc(p.image), web_search=sc(p.web_search), internal_reasoning=sc(p.internal_reasoning),
+    Pricing(; prompt=sc(p.prompt), completion=sc(p.completion), request=tokens_only ? p.request : sc(p.request),
+        image=sc(p.image), web_search=tokens_only ? p.web_search : sc(p.web_search), internal_reasoning=sc(p.internal_reasoning),
         image_output=sc(p.image_output), audio=sc(p.audio), input_audio_cache=sc(p.input_audio_cache),
         input_cache_read=sc(p.input_cache_read), input_cache_write=sc(p.input_cache_write),
         discount=p.discount)

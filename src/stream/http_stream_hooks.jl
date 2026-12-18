@@ -87,6 +87,7 @@ A stream callback that combines token counting with customizable hooks for vario
 
     # Provider endpoint for cost calculation
     provider_endpoint::Union{ProviderEndpoint, Nothing} = nothing
+    astra_fast::Bool = false
 
     # Audit trail of who served the call: host, provider request ids, response id,
     # upstream provider (OpenRouter `provider`). Filled before `on_meta_ai` fires.
@@ -339,6 +340,13 @@ function callback(cb::HttpStreamHooks, chunk::StreamChunk; kwargs...)
     # Capture provider-reported per-request USD cost when present (e.g. Straitly router)
     if (rc = extract_reported_cost(cb.schema, chunk.json)) !== nothing
         cb.reported_cost = rc
+    end
+
+    # Match the non-stream bill before either metadata hook. Never infer the
+    # served tier from a response.created event or from the request itself.
+    if cb.astra_fast && is_done(cb.schema, chunk; kwargs...) && cb.provider_endpoint !== nothing
+        cb.provider_endpoint = astra_served_endpoint(cb.provider_endpoint, get(chunk.json, "response", nothing))
+        cb.astra_fast = false
     end
 
     # Accumulate token metadata
