@@ -46,6 +46,10 @@ function aigen_raw(prompt, provider_model::String;
     end
 
     provider_info, model_id, provider_endpoint = parse_provider_model(resolved_model)
+    if replace(resolved_model, r"\([^)]+\)$" => "") == "openai:$ASTRA_FAST_ID"
+        something(schema, provider_info.schema) isa ResponseSchema || throw(ArgumentError("Astra Fast requires Responses"))
+        kwargs = pairs((; kwargs..., service_tier="priority"))
+    end
     if endswith(resolved_model, "(persistent)")
         something(schema, provider_info.schema) isa ResponseSchema ||
             throw(ArgumentError("Persistent needs the OpenAI Responses API"))
@@ -385,9 +389,17 @@ function parse_provider_model(provider_model::AbstractString; endpoint_fetcher=l
     lookup_model_id = suffix_m === nothing ? model_id : suffix_m.captures[1]
     model_suffix    = suffix_m === nothing ? "" : suffix_m.captures[2]
 
-    # In-flight requests from an older backend can still carry the retired alias.
-    # Use the regular Astra endpoint, including its ordinary pricing and effort.
-    if astra_base_id(lookup_model_id) != lookup_model_id
+    if lookup_model_id == ASTRA_FAST_ID
+        provider_name == "openai" && (isempty(model_suffix) || occursin(r"^\((low|medium|high|xhigh|max)\)$", model_suffix)) ||
+            throw(ArgumentError("Astra Fast requires native OpenAI and an ordinary effort"))
+        # Codex reports `default` even in native Fast mode. Price the selected
+        # model once for both streaming and non-streaming; preserve the promo key.
+        info, wire, base = parse_provider_model("openai:$ASTRA_BASE_ID$model_suffix"; endpoint_fetcher)
+        fast = deepcopy(base)
+        fast.pricing = scale_pricing(base.pricing, 2.0; tokens_only=true)
+        return info, wire, fast
+    elseif astra_base_id(lookup_model_id) != lookup_model_id
+        # Old Ultra aliases retain neither their forced effort nor an extra charge.
         lowercase(provider_name) == "openai" || throw(ArgumentError("Retired Astra alias requires native OpenAI"))
         lookup_model_id = astra_base_id(lookup_model_id)
         model_suffix = ""
@@ -524,11 +536,11 @@ const PRICED_AS = Dict{String,Tuple{String,Float64}}(
     "vertex_eu" => ("anthropic", EU_PRICE_FACTOR),
 )
 
-scale_pricing(::Nothing, ::Float64) = nothing
-function scale_pricing(p::Pricing, k::Float64)
+scale_pricing(::Nothing, ::Float64; tokens_only=false) = nothing
+function scale_pricing(p::Pricing, k::Float64; tokens_only=false)
     sc(x) = (v = x === nothing ? nothing : tryparse(Float64, x); v === nothing || v < 0 ? x : string(v * k))  # keep -1 sentinels
-    Pricing(; prompt=sc(p.prompt), completion=sc(p.completion), request=sc(p.request),
-        image=sc(p.image), web_search=sc(p.web_search), internal_reasoning=sc(p.internal_reasoning),
+    Pricing(; prompt=sc(p.prompt), completion=sc(p.completion), request=tokens_only ? p.request : sc(p.request),
+        image=sc(p.image), web_search=tokens_only ? p.web_search : sc(p.web_search), internal_reasoning=sc(p.internal_reasoning),
         image_output=sc(p.image_output), audio=sc(p.audio), input_audio_cache=sc(p.input_audio_cache),
         input_cache_read=sc(p.input_cache_read), input_cache_write=sc(p.input_cache_write),
         discount=p.discount)

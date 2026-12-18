@@ -295,8 +295,10 @@ function update_db(;
     return cache
 end
 
+const ASTRA_BASE_ID = "openai/gpt-6.3-astra"
+const ASTRA_FAST_ID = ASTRA_BASE_ID * "-fast"
 # Resolve the retired alias in old runs to ordinary Astra, never a new endpoint.
-astra_base_id(id::AbstractString) = replace(id, r"^(openai/gpt-[\d.]+-astra)-ultra$" => s"\1")
+astra_base_id(id::AbstractString) = id == ASTRA_FAST_ID ? ASTRA_BASE_ID : replace(id, r"^(openai/gpt-[\d.]+-astra)-ultra$" => s"\1")
 
 function get_model(
     model_id::AbstractString;
