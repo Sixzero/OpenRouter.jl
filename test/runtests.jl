@@ -16,6 +16,13 @@ using Aqua
         end
     end
 
+    @testset "Request origin header is task-local and dropped when unset" begin
+        info = OpenRouter.ProviderInfo("http://x", "Bearer", nothing, Dict("X-Origin" => "<request_origin?>"), nothing, ChatCompletionSchema(), "")
+        origin() = get(Dict(OpenRouter.build_headers(info, "")), "X-Origin", nothing)
+        @test fetch(@async (OpenRouter.set_request_origin!("t/m/b"); (origin(), OpenRouter.current_session_id()))) == ("t/m/b", "")
+        @test origin() === nothing
+    end
+
     @testset "Basic functionality" begin
         @test isa(OpenRouter.list_models, Function)
     end

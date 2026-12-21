@@ -693,6 +693,13 @@ const HEADER_ENV_PLACEHOLDERS = Dict(
     "<session_id?>" => ("TODOFORAI_TODO_ID", ""),
 )
 
+# `<request_origin?>` labels where a background request came from. Purely diagnostic:
+# it takes no part in session affinity, and an unset one drops the header.
+const REQUEST_ORIGIN_KEY = :llm_request_origin
+"Label this task's LLM requests with their origin (see `<request_origin?>`)."
+set_request_origin!(origin::AbstractString) = task_local_storage(REQUEST_ORIGIN_KEY, String(origin))
+current_request_origin()::String = String(get(task_local_storage(), REQUEST_ORIGIN_KEY, ""))
+
 "Pin this task's LLM requests to one conversation (see `<session_id>`)."
 set_session_id!(id::AbstractString) = task_local_storage(SESSION_ID_KEY, String(id))
 current_session_id()::String = String(get(task_local_storage(), SESSION_ID_KEY, ""))
@@ -700,7 +707,7 @@ current_session_id()::String = String(get(task_local_storage(), SESSION_ID_KEY, 
 """Resolve `<placeholder>`s in a header value. No-op without `<`."""
 function resolve_header_value(value::AbstractString)::String
     '<' in value || return string(value)
-    out = string(value)
+    out = replace(string(value), "<request_origin?>" => current_request_origin())
     for (placeholder, (env_var, fallback)) in HEADER_ENV_PLACEHOLDERS
         contains(out, placeholder) || continue
         val = current_session_id()
