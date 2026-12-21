@@ -8,6 +8,14 @@ using Aqua
         Aqua.test_all(OpenRouter)
     end
     
+    @testset "Internal Opus reviews retain effort on the EU endpoint" begin
+        opus = OpenRouter.resolve_model_alias("claude") * "(high)"
+        @test OpenRouter.zdr_route(opus) == "anthropic:anthropic/claude-opus-5.6(high)"
+        Base.ScopedValues.with(OpenRouter.ZDR_ONLY => Ref(true)) do
+            @test OpenRouter.zdr_route(opus) == "openrouter_eu:anthropic/claude-opus-5.5(high)"
+        end
+    end
+
     @testset "Basic functionality" begin
         @test isa(OpenRouter.list_models, Function)
     end
