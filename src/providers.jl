@@ -293,9 +293,9 @@ const PROVIDER_INFO = Dict{String,ProviderInfo}(
         "Bearer",
         "DEEPINFRA_API_KEY",
         Dict{String,String}(),
-        siliconflow_model_transform,  # DeepInfra uses same cased IDs as SiliconFlow
+        deepinfra_model_transform,
         ChatCompletionSchema(),
-        "OpenAI-compatible API"),
+        "OpenAI-compatible API", :reasoning_effort),
     # Nebius Token Factory (NL). Region is per model (FI/FR, but also UK/US), so the
     # provider as a whole is NOT EU-resident; inputs/outputs are stored unless opted out.
     "nebius" => ProviderInfo(

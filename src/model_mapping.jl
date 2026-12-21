@@ -342,6 +342,12 @@ const SILICONFLOW_MODEL_MAP = Dict{String,String}(
     "minimax/minimax-m1" => "MiniMaxAI/MiniMax-M1-80k",
 )
 
+# DeepInfra shares most of SiliconFlow's IDs but uses Meta's repository name here.
+function deepinfra_model_transform(model_id::AbstractString)
+    lowercase(model_id) == "meta/muse-glimmer-1.5" && return "meta-models/Muse-Glimmer-1.5-30B"
+    return siliconflow_model_transform(model_id)
+end
+
 function siliconflow_model_transform(model_id::AbstractString)::AbstractString
     key = lowercase(model_id)
     return get(SILICONFLOW_MODEL_MAP, key, model_id)

@@ -3,6 +3,12 @@ using OpenRouter
 using OpenRouter: with_thinking_suffix, get_provider_info, ProviderInfo
 
 @testset "thinking suffix -> reasoning_effort" begin
+    deepinfra = get_provider_info("deepinfra")
+    glimmer = deepinfra.model_name_transform("meta/muse-glimmer-1.5")
+    @test glimmer == "meta-models/Muse-Glimmer-1.5-30B"
+    id, kw = with_thinking_suffix(deepinfra, glimmer * "(high)", pairs((;)))
+    @test id == glimmer && kw[:reasoning_effort] == "high"
+    @test deepinfra.model_name_transform("z-ai/glm-4.6") == "zai-org/GLM-4.6"
     meta = get_provider_info("meta")
     @test meta.thinking_suffix == :reasoning_effort
     id, kw = with_thinking_suffix(meta, "muse-wonder-1.0(high)", pairs((; max_tokens=10)))
