@@ -207,13 +207,16 @@ const GATEWAY_PROVIDER_ORDER = Dict{String,Vector{String}}(
     "deepseek/deepseek-v4.1-flash" => ["together"],
 )
 
+"""Models we offer only on a zero-data-retention endpoint: `zdr` is required on every gateway call."""
+const GATEWAY_ZDR_MODELS = ("mistralai/mistral-5-flash", "mistralai/mistral-5-nano")
+
 """
-OpenRouter gateway extras: no training on inputs (+ ZDR on the EU host), and for Claude
+OpenRouter gateway extras: no training on inputs (+ ZDR on the EU host and for `GATEWAY_ZDR_MODELS`), and for Claude
 OpenRouter's automatic prompt caching (top-level `cache_control`, moving breakpoint; works on
 Anthropic, Bedrock and Vertex) since chat-completions messages carry no cache markers.
 """
 function gateway_payload!(payload::AbstractDict, provider_info::ProviderInfo, model_id::AbstractString, cache)
-    deny_data_collection!(payload; zdr = provider_info.base_url == OPENROUTER_EU_GATEWAY_URL)
+    deny_data_collection!(payload; zdr = provider_info.base_url == OPENROUTER_EU_GATEWAY_URL || model_id in GATEWAY_ZDR_MODELS)
     order = get(GATEWAY_PROVIDER_ORDER, model_id, nothing)
     order !== nothing && provider_info.base_url == OPENROUTER_GATEWAY_URL && (payload["provider"]["order"] = order)
     cache !== nothing && startswith(model_id, "anthropic/") && (payload["cache_control"] = Dict("type" => "ephemeral"))

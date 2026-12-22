@@ -110,6 +110,9 @@ using Aqua
         @test pro.pricing.prompt == "0.00003"
         @test OpenRouter.deny_data_collection!(Dict{String,Any}(); zdr=true)["provider"] == Dict("data_collection" => "deny", "zdr" => true)
         @test !haskey(OpenRouter.deny_data_collection!(Dict{String,Any}())["provider"], "zdr")
+        gateway = OpenRouter.get_provider_info("openrouter")
+        zdr(id) = get(OpenRouter.gateway_payload!(Dict{String,Any}(), gateway, id, nothing)["provider"], "zdr", false)
+        @test zdr("mistralai/mistral-5-flash") && zdr("mistralai/mistral-5-nano") && !zdr("amazon/ergo-1.0")
     end
 
     @testset "openrouter_eu: Claude prompt caching + cache-write billing" begin

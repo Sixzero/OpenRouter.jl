@@ -835,6 +835,7 @@ const EXTRA_MODELS = Any[
 # Catalog models whose direct upstream providers are unkeyed/excluded, so we route them
 # explicitly via the OpenRouter gateway (`openrouter:<id>`) when OPENROUTER_API_KEY is set.
 const OPENROUTER_GATEWAY_MODELS = Set([
+    "mistralai/mistral-5-flash", "mistralai/mistral-5-nano",  # ZDR endpoint only (GATEWAY_ZDR_MODELS)
     "amazon/ergo-1.0",
 ])
 
@@ -881,7 +882,7 @@ function build_models_data()
                 "provider_name" => "OpenRouter",
                 "endpoint_name" => "OpenRouter | $(m.id)",
                 "context_length" => m.context_length,
-                "pricing" => pricing_to_numeric_dict(m.pricing),
+                "pricing" => pricing_to_numeric_dict(OpenRouter.gateway_pricing("openrouter", m.id, list_endpoints)),  # what we bill
                 "tag" => "openrouter",
             )
             max_out = try
