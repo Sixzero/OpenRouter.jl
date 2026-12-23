@@ -840,6 +840,7 @@ const NATIVE_PRICING = Dict{String,Dict{String,Pricing}}(
     # docs.subq.ai/using-the-api/models (input, output, cached input) USD / 1M tokens
     "subq" => Dict(
         "subq/subq-savant-1.4" => per_million(0.10, 0.50, 0.01),
+        "subq/subq-savant-1.5" => per_million(0.10, 0.50, 0.01),
     ),
     # silkcompute.com/models/ergo-1.0-cyber (input, output, cached input) USD / 1M tokens
     "silkcompute" => Dict(

@@ -707,6 +707,19 @@ const EXTRA_MODELS = Any[
             "tag" => "subq",
         )],
     ),
+    # SubQ Savant 1.5: direct OpenAI-compatible API (api.subq.ai/v1), 4M context, not on OpenRouter.
+    Dict(
+        "id" => "subq/subq-savant-1.5",
+        "name" => "SubQ: Savant 1.5",
+        "created" => 1797811200, # 2026-12-21 early access
+        "endpoints" => Any[Dict(
+            "provider_name" => "SubQ",
+            "endpoint_name" => "SubQ | subq-savant-1.5",
+            "context_length" => 4000000,
+            "pricing" => pricing_to_numeric_dict(OpenRouter.NATIVE_PRICING["subq"]["subq/subq-savant-1.5"]),
+            "tag" => "subq",
+        )],
+    ),
     # Silk Compute Ergo 1.0 Cyber: uncensored security build of Amazon Ergo 1.0 (api.silkcompute.com/v1), not on OpenRouter.
     Dict(
         "id" => "silkcompute/ergo-1.0-cyber",
