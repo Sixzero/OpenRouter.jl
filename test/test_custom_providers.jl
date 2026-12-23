@@ -218,13 +218,15 @@ using OpenRouter: add_provider, remove_provider, add_model, remove_model, list_p
         @test parse(Float64, ep.pricing.input_cache_read) ≈ 0.33e-6
         @test_throws ArgumentError OpenRouter.parse_provider_model("lyber:lyber/nonexistent")
 
-        ds, ds_native, ds_ep = OpenRouter.parse_provider_model("lyber:lyber/deepseek-v4.1-flash-1017-abliterated(none)")
-        @test ds_native == "deepseek-v4.1-flash-1017-abliterated(none)"
-        @test parse(Float64, ds_ep.pricing.prompt) ≈ 0.29e-6
-        @test parse(Float64, ds_ep.pricing.completion) ≈ 0.99e-6
-        @test parse(Float64, ds_ep.pricing.input_cache_read) ≈ 0.029e-6
+        ds, ds_native, ds_ep = OpenRouter.parse_provider_model("lyber:lyber/deepseek-v4.1-flash-1214-abliterated(none)")
+        @test ds_native == "deepseek-v4.1-flash-1214-abliterated(none)"
+        @test parse(Float64, ds_ep.pricing.prompt) ≈ 0.30e-6
+        @test parse(Float64, ds_ep.pricing.completion) ≈ 1.20e-6
+        @test parse(Float64, ds_ep.pricing.input_cache_read) ≈ 0.02e-6
+        _, _, fast_ep = OpenRouter.parse_provider_model("lyber:lyber/deepseek-v4.1-flash-1214-fast-abliterated")
+        @test parse(Float64, fast_ep.pricing.completion) ≈ 2.40e-6
         ds_bare, ds_kw = OpenRouter.with_thinking_suffix(ds, ds_native, pairs((;)))
-        @test ds_bare == "deepseek-v4.1-flash-1017-abliterated"
+        @test ds_bare == "deepseek-v4.1-flash-1214-abliterated"
         @test ds_kw[:reasoning_effort] == "none"
 
         bare, kw = OpenRouter.with_thinking_suffix(info, native, pairs((;)))

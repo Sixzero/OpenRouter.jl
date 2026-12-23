@@ -761,17 +761,30 @@ const EXTRA_MODELS = Any[
             "tag" => "lyber",
         )],
     ),
-    # Lyber DeepSeek V4.1 Flash Liberated: abliterated DeepSeek V4.1 Flash 1017 (api.lyber.ai/v1), image input, ZDR.
+    # Lyber DeepSeek V4.1 Flash Liberated: abliterated DeepSeek V4.1 Flash 1214 (api.lyber.ai/v1), image input, ZDR.
     Dict(
-        "id" => "lyber/deepseek-v4.1-flash-1017-abliterated",
+        "id" => "lyber/deepseek-v4.1-flash-1214-abliterated",
         "name" => "Lyber: DeepSeek V4.1 Flash Liberated",
         "created" => 1796684400, # 2026-12-08 added (Lyber /v1/models returns created=0)
         "endpoints" => Any[Dict(
             "provider_name" => "Lyber",
-            "endpoint_name" => "Lyber | deepseek-v4.1-flash-1017-abliterated",
+            "endpoint_name" => "Lyber | deepseek-v4.1-flash-1214-abliterated",
             "context_length" => 1048576,
             "max_completion_tokens" => 262144,
-            "pricing" => pricing_to_numeric_dict(OpenRouter.NATIVE_PRICING["lyber"]["lyber/deepseek-v4.1-flash-1017-abliterated"]),
+            "pricing" => pricing_to_numeric_dict(OpenRouter.NATIVE_PRICING["lyber"]["lyber/deepseek-v4.1-flash-1214-abliterated"]),
+            "tag" => "lyber",
+        )],
+    ),
+    Dict(
+        "id" => "lyber/deepseek-v4.1-flash-1214-fast-abliterated",
+        "name" => "Lyber: DeepSeek V4.1 Flash Liberated Fast",
+        "created" => 1797980400, # 2026-12-23 added (Lyber /v1/models returns created=0)
+        "endpoints" => Any[Dict(
+            "provider_name" => "Lyber",
+            "endpoint_name" => "Lyber | deepseek-v4.1-flash-1214-fast-abliterated",
+            "context_length" => 1040000,
+            "max_completion_tokens" => 262144,
+            "pricing" => pricing_to_numeric_dict(OpenRouter.NATIVE_PRICING["lyber"]["lyber/deepseek-v4.1-flash-1214-fast-abliterated"]),
             "tag" => "lyber",
         )],
     ),
